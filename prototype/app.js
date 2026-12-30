@@ -6,6 +6,7 @@ import { create as newCup, view as cupView, setResult, clearResult, fromGame, MA
 import { cupUi } from './cupui.js';
 import { LOOKS, useLook, heroCard, heroAgain } from './looks.js';
 import { HEROES } from './hero.js';
+import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 import { isIOS, Speaker } from './ios.js';
@@ -21,9 +22,9 @@ const MOODS = {
 };
 const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
-  look: 'original', looks: {}, values: true, auto: false, view: 'game', sub: null,
+  look: 'poster', looks: {}, values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
-  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', ...MOODS.calm },
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
   game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
@@ -41,9 +42,10 @@ const load = o => {
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
   if (!HEROES[store.set.hero]) store.set.hero = 'walk';
-  if (!LOOKS[store.look]) store.look = 'original';
-  if (!THEMES[store.set.theme]) store.set.theme = 'plum';
-  if (!BOARDS[store.set.board]) store.set.board = 'lounge';
+  // Archivierte Designs: weiter mit Poster und dessen Farben
+  if (!LOOKS[store.look]) { store.look = 'poster'; Object.assign(store.set, store.looks.poster || { theme: LOOKS.poster.theme, board: LOOKS.poster.board }); }
+  if (!THEMES[store.set.theme]) store.set.theme = LOOKS[store.look].theme;
+  if (!BOARDS[store.set.board]) store.set.board = LOOKS[store.look].board;
 };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 load(window.claude?.hot?.data);
@@ -425,21 +427,13 @@ function lastVisit() {
 const lookKit = () => {
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
   return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
-    state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
+    state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, folk: () => store.people.slice(1, 5), stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
     days: () => week(coachData().sessions.map(r => r.id), Date.now()), streak: () => streak(coachData().sessions.map(r => r.id), Date.now()),
     goal: () => t('cMin', store.coach.min), cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
     hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
-function homeView() {
-  if (LOOKS[store.look].home) return LOOKS[store.look].home(lookKit());
-  const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over', c = store.setup;
-  const modes = ks => `<div class="rows modes">${ks.map(k => `<button class="row" data-a="mode" data-v="${k}"><span class="tile"${k === 'shanghai' ? ' style="font-size:19px"' : ''}>${TILE[k]}</span><span><b>${NAMES[k]}</b><small>${MODE_TEXT[k][0][li()]}</small></span>${icon('fwd')}</button>`).join('')}</div>`;
-  return page('home', `<div class="head"><h1>${t('hello', esc(store.people[0].name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(store.people[0].name, store.people[0].color)}</button></div>
-  ${run ? `<button class="card0" data-a="resume"><span><b>${t('resume', title(g.cfg))}</b><small>${who4(g.cfg.players)}</small></span>${icon('fwd')}</button>`
-    : c.players.length ? `<button class="card0" data-a="start"><span><b>${t('again')}</b><small>${title(c)} · ${who4(c.players)}</small></span>${icon('fwd')}</button>` : ''}
-  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<div class="rows" style="margin-top:10px">${link('cup', '', 'trophy', store.cup ? esc(store.cup.name) : t('kTitle'), '').replace('</b>', `</b><small>${t('kRow')}</small>`)}</div><h2>${t('training')}</h2><div class="rows" style="margin-bottom:10px">${link('coach', '', 'coach', t('coach'), '').replace('</b>', `</b><small>${t('cRow')}</small>`)}</div>${modes(['clock', 'shanghai', 'bobs'])}`);
-}
+const homeView = () => LOOKS[store.look].home(lookKit());
 function setupView() {
   const c = store.setup, m = c.mode, S1 = (k, o) => seg('opt', k, c[k], o), nums = a => a.map(n => [n, n]);
   const legs = optRow(t('legs'), '', S1('legs', nums([1, 2, 3, 5]))), sets = optRow(t('sets'), '', S1('sets', nums([1, 2, 3])));
@@ -686,7 +680,7 @@ function render() {
     row.scrollTo({ left: cur.offsetLeft - row.offsetLeft - 10, behavior: wasGame && !calm.matches ? 'smooth' : 'auto' });
   }
   if (store.view === 'train' && wasGame) countUp(old);
-  schedule();
+  schedule(); fanSync(app);
   ambience(); save();
 }
 function drawTv() { const x = document.createElement('template'); x.innerHTML = KU.tv().replace(/>\s+</g, '><'); kids(document.getElementById('tvs'), x.content); }
@@ -744,6 +738,7 @@ const ACT = {
     const g = store.game; edit = null; hush(); g.ev = undo(g.cfg, g.ev); render(); },
   edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
   rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
+  fan(v, k) { if (fanPick(app, +v, !calm.matches)) k ? ACT.mode(k) : ACT.resume(); },
   mode(v) { store.setup.mode = v; go('home', 'setup'); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
   up(v) { const p = store.setup.players; p.splice(v - 1, 0, p.splice(v, 1)[0]); render(); }, rm(v) { store.setup.players.splice(v, 1); render(); },
   join(v) { store.setup.players.push({ name: v }); render(); },
@@ -832,6 +827,7 @@ app.addEventListener('pointerdown', e => {
   const x = hitTest(svg, e); if (!x) return;
   press = { id: e.pointerId, x }; try { svg.setPointerCapture(e.pointerId); } catch {} show(x, e);
 });
+fanDrag(app);
 // Lebendige Scheibe: neigt sich zum Finger
 app.addEventListener('pointermove', e => {
   const h = e.target.closest?.('.hero.k-live'); if (!h || calm.matches) return;
