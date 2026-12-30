@@ -28,9 +28,24 @@ const poster = {
   banner: (h, name) => `<div class="ban" aria-hidden="true"><b style="${fill(two(name).reduce((x, y) => x.length > y.length ? x : y), .47, 60)}">${two(name)[0]}<br>${two(name)[1] || two(name)[0]}</b>${withDarts(h.board())}</div>`,
 };
 
+const matchday = {
+  home(h) {
+    const { t, esc, icon, ava, title, names, desc, tile, me, last, run, state: s, cup } = h;
+    const ps = run ? s.players : last || [], act = run ? 'resume' : last ? 'start' : 'mode', label = run ? t('resume', '').trim() : t('go');
+    const rows = ps.slice(0, 4).map((p, i) => `<span class="sr${run && i === s.cur ? ' on' : ''}"><em>${esc(p.name)}</em><strong>${run ? h.score(p) : h.setup.mode === 'x01' ? h.setup.start : 0}</strong></span>`).join('');
+    const mode = k => `<button data-a="mode" data-v="${k}"><span><b>${names[k]}</b><small>${desc(k)}</small></span><u aria-hidden="true">${tile[k]}</u></button>`;
+    const quick = (a, ic, x, y) => `<button data-a="${a}">${icon(ic)}<b>${x}</b><small>${y}</small></button>`;
+    return `<div class="view" data-key="home-matchday"><div class="page"><div class="head"><h1>${t('hello', esc(me.name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
+    <button class="sb" data-a="${act}" data-v="x01"><span class="st"><b>${title(run ? run.cfg : h.setup)}</b>${run ? `<i>${h.round()}</i>` : ''}</span>${rows}<span class="sg">${label[0].toUpperCase() + label.slice(1)}${icon('fwd')}</span></button>
+    <div class="qk">${quick('cup', 'trophy', cup ? esc(cup.name) : t('kTitle'), t('kRow'))}${quick('coach', 'coach', t('coach'), t('cRow'))}</div>
+    <h2>${t('match')}</h2><div class="ml">${['x01', 'cricket'].map(mode).join('')}</div><h2>${t('training')}</h2><div class="ml">${['clock', 'shanghai', 'bobs'].map(mode).join('')}</div></div>${h.tabs('home')}</div>`;
+  },
+};
+
 export const LOOKS = {
   original: { name: 'Original', theme: 'plum', board: 'lounge' },
   poster: { name: 'Poster', theme: 'market', board: 'market', fonts: 'Anton&family=Archivo:wdth,wght@125,900&family=Figtree:wght@400;600;700', ...poster },
+  matchday: { name: 'Matchday', theme: 'matchday', board: 'matchday', fonts: 'Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600;700', ...matchday },
 };
 
 const loaded = new Set();

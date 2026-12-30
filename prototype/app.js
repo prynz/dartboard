@@ -359,6 +359,7 @@ const who4 = ps => ps.map(p => esc(p.name)).join(', ');
 const lookKit = () => {
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
   return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
+    state: run && (S = replay(run.cfg, run.ev)), score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
 function homeView() {
