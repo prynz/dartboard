@@ -134,7 +134,8 @@ document.addEventListener('visibilitychange', () => { ambience(); if (document.h
 const spawn = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; fx.append(e); return e; };
 function ripple(x, y) {
   if (calm.matches) return;
-  const e = spawn('rip', ''); e.style.left = x + 'px'; e.style.top = y + 'px';
+  const e = spawn('rip', ''); const b = fx.getBoundingClientRect(), k = b.width / fx.offsetWidth; // Handy-Rahmen kann verkleinert sein
+  e.style.left = (x - b.left) / k + 'px'; e.style.top = (y - b.top) / k + 'px';
   e.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => e.remove();
 }
 function toast(text) {
@@ -658,8 +659,9 @@ function show(x, e) {
   lp.hidden = !x; if (!x) return;
   lp.innerHTML = `${points(x)}<small>${spoken(x)}</small>`;
   const b = svg.parentNode.getBoundingClientRect();
-  const px = e ? e.clientX - b.left : b.width / 2, py = e ? e.clientY - b.top - 46 : 70;
-  lp.style.left = Math.min(b.width - 62, Math.max(62, px)) + 'px'; lp.style.top = py + 'px';
+  const w = svg.parentNode.offsetWidth, k = b.width / w;
+  const px = e ? (e.clientX - b.left) / k : w / 2, py = e ? (e.clientY - b.top) / k - 46 : 70;
+  lp.style.left = Math.min(w - 62, Math.max(62, px)) + 'px'; lp.style.top = py + 'px';
 }
 app.addEventListener('pointerdown', e => {
   const svg = e.target.closest('#board'); if (!svg || !canThrow() || press || e.button) return;
