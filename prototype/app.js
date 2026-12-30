@@ -84,7 +84,9 @@ const guard = o => new Proxy(o, { get(_, k) { const v = o[k]; return typeof v !=
 function wake() { // Browser erlauben Ton erst nach einer Berührung
   try {
     snd ??= guard(new Sound(new (window.AudioContext || window.webkitAudioContext)()));
-    if (snd.ctx.state === 'suspended') snd.ctx.resume();
+    // iPhone: ohne das schweigt Web Audio bei aktivem Stummschalter; dort heißt der Zustand nach Anrufen „interrupted“
+    if (navigator.audioSession) navigator.audioSession.type = store.set.on ? 'playback' : 'auto';
+    if (snd.ctx.state !== 'running') snd.ctx.resume();
     snd.volume(store.set.vol); loadClips();
   } catch { snd = null; }
 }
@@ -96,11 +98,15 @@ function ambience() {
 // Aufgenommene Ansagen von Caller Scotty: Schlüssel -> Anzahl Fassungen, sie wechseln sich ab.
 const TAKES = { 180: 3, 177: 2, 174: 2, 171: 2, 150: 2, 140: 1, 45: 1, zero: 1, match: 1, nine: 1 }, clips = {}, turn = {};
 let clipEnd = 0, waiting = 0;
+// Lädt gleich beim Öffnen, damit schon die erste Ansage sitzt. Dekodieren geht auch vor der ersten Berührung.
 function loadClips() {
+  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!Off) return;
   for (const k in TAKES) for (let i = 1; i <= TAKES[k]; i++) {
     const id = `${k}-${i}`; if (id in clips) continue;
     clips[id] = null; // lädt gerade
-    fetch(`caller/${id}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => snd.ctx.decodeAudioData(b)).then(b => { clips[id] = b; }).catch(() => { delete clips[id]; });
+    fetch(`caller/${id}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(b => new Promise((ok, no) => new Off(1, 1, 44100).decodeAudioData(b, ok, no)))
+      .then(b => { clips[id] = b; }).catch(() => { delete clips[id]; }); // nächste Berührung versucht es erneut
   }
 }
 function clipFor(m, mode) {
@@ -113,7 +119,8 @@ function clipFor(m, mode) {
 /** Spielt die Aufnahme und liefert ihre Länge; 0, wenn es keine gibt (dann spricht die Gerätestimme). */
 function playClip(k, force) {
   const a = sound(force), n = TAKES[k]; if (!a || !n || !force && !store.set.caller) return 0;
-  const i = turn[k] = (turn[k] ?? Math.floor(Math.random() * n)) % n + 1, b = clips[`${k}-${i}`]; if (!b) return 0;
+  const i = turn[k] = (turn[k] ?? Math.floor(Math.random() * n)) % n + 1;
+  const b = clips[`${k}-${i}`] || Array.from({ length: n }, (_, j) => clips[`${k}-${j + 1}`]).find(Boolean); if (!b) return 0;
   hush(); a.clip(b); clipEnd = Date.now() + b.duration * 1000;
   return b.duration;
 }
@@ -807,3 +814,4 @@ try { render(); } catch (e) { // unlesbarer gespeicherter Stand: Einstellungen u
   console.warn('Neustart ohne laufendes Spiel', e);
   store.game = store.coach.run = store.sub = null; store.view = 'home'; render();
 }
+if (!tvTab()) loadClips();

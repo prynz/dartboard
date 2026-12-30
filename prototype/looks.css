@@ -46,11 +46,30 @@
 .hero .l1{font:400 100px/1.12 var(--num);margin-top:2px}.hero .l2{font:900 40px/.8 "Archivo","Figtree",sans-serif;font-stretch:125%;letter-spacing:-.03em}
 .hero .board{position:absolute;z-index:-1;width:104%;max-width:none;left:-2%;top:max(46%,164px);overflow:visible}
 .hero .board{z-index:1}
-/* Auftritt: Schrift steigt auf, drei Darts fliegen entlang ihrer Achse ein (Spitze = Nullpunkt), stecken und federn nach */
-.hero .l1,.hero .l2{animation:hUp .45s cubic-bezier(.2,.8,.3,1) backwards}.hero .l2{animation-delay:.07s}
-.hero .board{animation:hBoard .5s cubic-bezier(.2,.8,.3,1) backwards,hHit .16s .68s,hHit .16s .98s,hHit .16s 1.28s}
-.hero .dt{animation:hFly .2s calc(.5s + var(--i)*.3s) cubic-bezier(.3,0,.8,.6) backwards,hSway .6s calc(.7s + var(--i)*.3s) ease-out}
-.hero .glass i .i{animation:hGo 4s 2.2s 3}
+/* Auftritt. Kurz: Schrift steigt auf, drei Darts fliegen entlang ihrer Achse ein (Spitze = Nullpunkt).
+   Walk-on: erst dunkel mit zwei Scheinwerfern, dann Licht, 60/120/180 zählen mit, 180 klappt auf den Titel um. --h: erster Wurf, --g: Abstand */
+.hero{--h:.5s;--g:.3s}.hero.walk{--h:1.15s;--g:.4s}
+.hero .l1 span{display:inline-block}.hero .l1 span,.hero .l2{animation:hUp .45s cubic-bezier(.2,.8,.3,1) backwards}.hero .l2{animation-delay:.07s}
+.hero .board{animation:hBoard .5s cubic-bezier(.2,.8,.3,1) backwards,hHit .16s calc(var(--h) + .18s),hHit .16s calc(var(--h) + var(--g) + .18s),hHit .16s calc(var(--h) + 2*var(--g) + .18s)}
+.hero .dt{animation:hFly .2s calc(var(--h) + var(--i)*var(--g)) cubic-bezier(.3,0,.8,.6) backwards,hSway .6s calc(var(--h) + .2s + var(--i)*var(--g)) ease-out}
+.hero [data-l=T20]{animation:hT20 .3s calc(var(--h) + .2s),hT20 .3s calc(var(--h) + var(--g) + .2s),hT20 .5s calc(var(--h) + 2*var(--g) + .2s)}
+.hero .glass i .i{animation:hGo 4s 3.6s 3}
+.hero .lt,.hero .cnt u{opacity:0}
+.hero .lt{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;background:#0b0f0dd9}
+.hero .lt:before,.hero .lt:after{content:"";position:absolute;top:-12%;left:12%;width:46%;height:135%;margin-left:-23%;transform-origin:50% 0;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);background:linear-gradient(#fff3c4e6,#ffcb4d66 55%,#ffcb4d1a)}
+.hero .lt:after{left:88%}
+.hero .cnt{position:absolute;z-index:0;top:38px;left:0;right:0;height:1.12em;font:400 min(27cqw,11cqh)/1.12 var(--num);text-align:center}
+.hero .cnt u{position:absolute;inset:0;text-decoration:none}
+.walk .lt{animation:hDark 1.15s ease-in}.walk .lt:before{animation:hBeamL 1.15s ease-in-out both}.walk .lt:after{animation:hBeamR 1.15s ease-in-out both}
+.walk .cnt u{animation:hCnt .4s 1.35s}.walk .cnt u:nth-child(2){animation-delay:1.75s}.walk .cnt u:nth-child(3){animation:hMax .62s 2.15s}
+.hero.walk .l1 span{animation:hFlip .32s 2.74s cubic-bezier(.2,.8,.3,1.2) backwards}.hero.walk .l2{animation-delay:2.8s}
+@keyframes hDark{0%,78%{opacity:1}}
+@keyframes hBeamL{0%{transform:rotate(18deg)}45%{transform:rotate(-38deg)}100%{transform:rotate(-16deg)}}
+@keyframes hBeamR{0%{transform:rotate(-18deg)}45%{transform:rotate(38deg)}100%{transform:rotate(16deg)}}
+@keyframes hT20{25%{fill:#fff3c4}}
+@keyframes hCnt{0%{opacity:1;transform:scale(1.18)}35%,99%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes hMax{0%{opacity:1;transform:scale(1.4)}30%,80%{opacity:1;transform:none}100%{opacity:1;transform:perspective(500px) rotateX(-90deg)}}
+@keyframes hFlip{from{transform:perspective(500px) rotateX(90deg);opacity:0}}
 @keyframes hUp{from{opacity:0;transform:translateY(26px)}}
 @keyframes hBoard{from{transform:translateY(60px)}}
 @keyframes hHit{40%{transform:translateY(3px)}}
