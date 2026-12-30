@@ -1,0 +1,42 @@
+// App-Designs im Test. Inhalt und Funktionen sind überall gleich, nur Aussehen und Anordnung wechseln.
+// Neues Design: hier eintragen, CSS unter [data-look=id] in looks.css, Farbwelt und Scheibe in design.js.
+// Optional ersetzt ein Design einzelne Ansichten (home, banner); fehlen sie, gilt die Original-Ansicht.
+// Farbwelt und Scheibe merkt sich die App je Design getrennt.
+
+/** Dart in der Scheibe steckend: Spitze bei x/y (Koordinaten der Scheibe), a = Drehung in Grad. */
+const dart = (x, y, a, c, c2) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0L-4-62H4Z" fill="#dfe5e1"/><rect x="-14" y="-182" width="28" height="124" rx="11" fill="#2c3833"/><path d="M-14-158h28M-14-140h28M-14-122h28M-14-104h28M-14-86h28" stroke="#8fa298" stroke-width="5"/><rect x="-6" y="-262" width="12" height="84" fill="#f6f2e4"/><path d="M0-226L-62-276V-366L0-340L62-366V-276Z" fill="${c}"/><path d="M0-226L16-276V-348L0-340Z" fill="${c2}"/></g>`;
+const DARTS = dart(490, 252, -48, '#e4573d', '#a83524') + dart(514, 262, 32, '#ffffff', '#c9cfca') + dart(716, 352, 62, '#e4573d', '#a83524');
+const withDarts = svg => svg.replace('</svg>', DARTS + '</svg>');
+const two = s => { const i = s.indexOf(' '); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1)]; };
+// Schriftgröße so, dass die Zeile die Kartenbreite füllt
+const fill = (s, per, max) => `font-size:min(${max}cqw,${max > 20 && max < 40 ? '11cqh,' : ''}${(80 / Math.max(1, s.length * per)).toFixed(1)}cqw)`;
+
+const poster = {
+  home(h) {
+    const { t, esc, icon, ava, title, names, desc, tile, me, last, run, cup } = h;
+    // oben immer das Spiel, darunter die Aktion, egal in welcher Reihenfolge die Sprache sie nennt
+    const a = title(run ? run.cfg : h.setup), b = run ? t('resume', '').trim() : t('go'), who = run ? run.cfg.players : last || [];
+    const chip = (act, v, ic, x) => `<button data-a="${act}" data-v="${v}"><i>${icon(ic)}</i>${x}</button>`;
+    const card = k => `<button class="mc ${k}" data-a="mode" data-v="${k}"><b>${names[k]}</b><small>${desc(k)}</small><u aria-hidden="true">${tile[k]}</u></button>`;
+    return `<div class="view" data-key="home-poster"><div class="page"><div class="ph"><button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${h.sound}" aria-label="${t('sound')}">${icon(h.sound ? 'sound' : 'mute')}</button><b>Wurflinie</b><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
+    <button class="hero" data-a="${run ? 'resume' : last ? 'start' : 'mode'}" data-v="x01"><small>${t('hello', esc(me.name))}</small><b class="l1" style="${fill(a, .5, 27)}">${a}</b><b class="l2" style="${fill(b, .86, 13)}">${b}</b>${withDarts(h.board())}<span class="glass"><span>${who.length ? who.map(p => esc(p.name)).join(', ') : t('kRow')}</span><i>${icon('fwd')}</i></span></button>
+    <div class="cs">${chip('cup', '', 'trophy', cup ? esc(cup.name) : t('kTitle'))}${chip('sub', 'people', 'people', t('people'))}${chip('sub', 'look', 'look', t('look'))}${chip('sub', 'flow', 'flow', t('flow'))}</div>
+    <h2>${t('match')}</h2><div class="mg">${card('x01')}${card('cricket')}</div>
+    <h2>${t('training')}</h2><div class="mg"><button class="mc coach" data-a="coach"><b>${t('coach')}</b><small>${t('cRow')}</small><u aria-hidden="true">${icon('coach')}</u></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div></div>${h.tabs('home')}</div>`;
+  },
+  /** Kopf der Spieleinrichtung: Name riesig Ton in Ton, davor die Scheibe. */
+  banner: (h, name) => `<div class="ban" aria-hidden="true"><b style="${fill(two(name).reduce((x, y) => x.length > y.length ? x : y), .47, 60)}">${two(name)[0]}<br>${two(name)[1] || two(name)[0]}</b>${withDarts(h.board())}</div>`,
+};
+
+export const LOOKS = {
+  original: { name: 'Original', theme: 'plum', board: 'lounge' },
+  poster: { name: 'Poster', theme: 'market', board: 'market', fonts: 'Anton&family=Archivo:wdth,wght@125,900&family=Figtree:wght@400;600;700', ...poster },
+};
+
+const loaded = new Set();
+/** Schriften eines Designs erst laden, wenn es gezeigt wird. */
+export function useLook(id) {
+  document.documentElement.dataset.look = id;
+  const f = LOOKS[id].fonts; if (!f || loaded.has(id)) return; loaded.add(id);
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${f}&display=swap` }));
+}

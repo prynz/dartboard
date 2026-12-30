@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wurflinie Dartzähler</title>
-<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch, am Computer in einem Handy-Rahmen. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Ein Kneipenmodus verwaltet Turniere mit Baum oder Tabelle und eigener Fernseher-Anzeige. Ein Coach erstellt aus den Trefferquoten einen täglichen Trainingsplan. Mit Profil, sechs App-Designs, sechs Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
+<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch, am Computer in einem Handy-Rahmen. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Ein Kneipenmodus verwaltet Turniere mit Baum oder Tabelle und eigener Fernseher-Anzeige. Ein Coach erstellt aus den Trefferquoten einen täglichen Trainingsplan. Über dem Handy lassen sich mehrere App-Designs im Test durchklicken. Mit Profil, Farbwelten, Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
 <style>
@@ -214,9 +214,10 @@ td,th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--up2)}th{fon
 #sizes [aria-pressed=true]{background:#1c1c1a;color:#fff}#zoom{font-size:14px;min-width:46px;text-align:center}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
 </style>
+<link rel="stylesheet" href="looks.css">
 </head>
 <body>
-<div id="stage"><div id="slot"><div id="phone"><div id="screen">
+<div id="stage"><div id="looks" role="group" aria-label="Designs im Test"></div><div id="slot"><div id="phone"><div id="screen">
 <div id="status" aria-hidden="true"><b id="time">9:41</b><span id="notch"></span><svg width="68" height="14" viewBox="0 0 68 14" fill="currentColor"><rect x="0" y="9" width="3" height="4" rx="1"/><rect x="5" y="6.500" width="3" height="6.500" rx="1"/><rect x="10" y="3.500" width="3" height="9.500" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M31 3c-2.700 0-5 1-6.800 2.700l1.400 1.500a7.800 7.800 0 0 1 10.800 0l1.400-1.500A9.800 9.800 0 0 0 31 3zm0 4.200c-1.500 0-2.800.6-3.800 1.500L31 13l3.800-4.300c-1-.9-2.300-1.500-3.800-1.500z"/><rect x="43" y="1.500" width="20" height="11" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.200"/><rect x="45" y="3.500" width="14" height="7" rx="1.800"/><rect x="64.500" y="5" width="2" height="4" rx="1"/></svg></div>
 <div id="app"></div><div id="fx" aria-hidden="true"></div><div id="homebar" aria-hidden="true"></div>
 </div></div></div>

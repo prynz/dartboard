@@ -3,6 +3,7 @@ import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
+import { LOOKS, useLook } from './looks.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 
@@ -17,7 +18,7 @@ const MOODS = {
 };
 const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
-  values: true, auto: false, view: 'game', sub: null,
+  look: 'original', looks: {}, values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
   set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
@@ -35,6 +36,7 @@ const load = o => {
   if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
   if (!o.people.length) o.people = base.people;
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
+  if (!LOOKS[store.look]) store.look = 'original';
   if (!THEMES[store.set.theme]) store.set.theme = 'plum';
   if (!BOARDS[store.set.board]) store.set.board = 'lounge';
 };
@@ -346,14 +348,21 @@ const optRow = (x, hint, ctl) => `<div class="row wrap"><span><b>${x}</b>${hint 
 const flag = (act, k, on, x, hint) => `<button class="row sw" role="switch" data-a="${act}" data-v="${k}" aria-checked="${on}"><span><b>${x}</b>${hint ? `<small>${hint}</small>` : ''}</span><i></i></button>`;
 const link = (act, v, ic, x, val) => `<button class="row" data-a="${act}" data-v="${v}"><span class="tile">${icon(ic)}</span><span><b>${x}</b></span>${val ? `<span class="val">${val}</span>` : ''}${icon('fwd')}</button>`;
 const TABS = [['home', 'play', 'play'], ['coach', 'coach', 'coach'], ['stats', 'stats', 'stats'], ['profile', 'profile', 'profile']];
-const tabs = v => `<nav>${TABS.map(([k, ic, x]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${icon(ic)}${t(x)}</button>`).join('')}</nav>`;
+const tabs = v => `<nav>${TABS.map(([k, ic, x]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t(x)}</span></button>`).join('')}</nav>`;
 const page = (key, body) => `<div class="view" data-key="${key}"><div class="page">${body}</div>${tabs(key)}</div>`;
-const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button><h1>${head}</h1></div><div class="page">${body}</div>${foot}</div>`;
+const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button>${key.startsWith('setup-') && LOOKS[store.look].banner ? `</div><div class="page">${LOOKS[store.look].banner(lookKit(), head)}<h1>${head}</h1>` : `<h1>${head}</h1></div><div class="page">`}${body}</div>${foot}</div>`;
 
 /* ---------- Spielen ---------- */
 const TILE = { x01: '501', cricket: icon('cricket'), clock: icon('clock'), shanghai: 'S·D·T', bobs: '27' };
 const who4 = ps => ps.map(p => esc(p.name)).join(', ');
+/** Bausteine, aus denen ein Design eigene Ansichten baut. */
+const lookKit = () => {
+  const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
+  return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
+    board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
+};
 function homeView() {
+  if (LOOKS[store.look].home) return LOOKS[store.look].home(lookKit());
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over', c = store.setup;
   const modes = ks => `<div class="rows modes">${ks.map(k => `<button class="row" data-a="mode" data-v="${k}"><span class="tile"${k === 'shanghai' ? ' style="font-size:19px"' : ''}>${TILE[k]}</span><span><b>${NAMES[k]}</b><small>${MODE_TEXT[k][0][li()]}</small></span>${icon('fwd')}</button>`).join('')}</div>`;
   return page('home', `<div class="head"><h1>${t('hello', esc(store.people[0].name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(store.people[0].name, store.people[0].color)}</button></div>
@@ -524,7 +533,8 @@ function personView() {
 const peopleView = () => sub('people', t('people'), `${store.people.length > 1 ? `<div class="rows">${store.people.map((p, i) => i ? `<button class="row" data-a="person" data-v="${i}">${ava(p.name, p.color)}<span><b>${esc(p.name)}</b>${p.nick ? `<small>${esc(p.nick)}</small>` : ''}</span>${icon('fwd')}</button>` : '').join('')}</div>` : `<p class="dim">${t('addPeople')}</p>`}`,
   `<div class="foot"><button class="btn go w" data-a="person" data-v="${store.people.length}">${icon('plus')}${t('newPlayer')}</button></div>`);
 const lookView = () => sub('look', t('look'), `
-  <h2 style="margin-top:8px">${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
+  <h2 style="margin-top:8px">${t('lookT')}</h2>${seg('look', '', store.look, Object.entries(LOOKS).map(([k, x]) => [k, x.name]))}<p class="dim sm" style="margin-top:8px">${t('lookH')}</p>
+  <h2>${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
   <p class="dim sm" style="margin-top:10px">${t('clearHint')}</p>
   <h2>${t('app')}</h2><div class="pick">${Object.entries(THEMES).map(([k, x]) => `<button data-a="pref" data-k="theme" data-v='"${k}"' aria-pressed="${store.set.theme === k}"><div class="sw1" style="background:${x.bg};color:${x.ink}"><b>501</b><span><i style="background:${x.up2}"></i><i style="background:${x.acc}"></i><i style="background:${x.good}"></i></span></div>${x.name[li()]}</button>`).join('')}</div>
   <h2>${t('preview')}</h2><div style="max-width:400px;margin:auto">${boardSVG({ g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}</div>`);
@@ -561,7 +571,25 @@ function kids(a, b) {
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
   x.slice(y.length).forEach(n => n.remove());
 }
+/** Leiste über dem Handy-Rahmen: Designs durchklicken, der aktuelle Bildschirm bleibt stehen. */
+const looksEl = document.getElementById('looks');
+function drawLooks() {
+  const x = document.createElement('template'), arr = (d, l) => `<button class="arr" data-step="${d}" aria-label="${l}">${icon(d < 0 ? 'back' : 'fwd')}</button>`;
+  x.innerHTML = arr(-1, li() ? 'Previous design' : 'Vorheriges Design') + `<div>${Object.entries(LOOKS).map(([k, l], i) => `<button data-look-id="${k}" aria-pressed="${k === store.look}">${i + 1} ${l.name}</button>`).join('')}</div>` + arr(1, li() ? 'Next design' : 'Nächstes Design');
+  kids(looksEl, x.content);
+}
+looksEl.addEventListener('click', e => {
+  const b = e.target.closest('button'), ids = Object.keys(LOOKS); if (!b) return;
+  setLook(b.dataset.lookId || ids[(ids.indexOf(store.look) + +b.dataset.step + ids.length) % ids.length]);
+  looksEl.querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
+});
+function setLook(id) {
+  if (id === store.look || !LOOKS[id]) return;
+  store.looks[store.look] = { theme: store.set.theme, board: store.set.board };
+  store.look = id; Object.assign(store.set, store.looks[id] || { theme: LOOKS[id].theme, board: LOOKS[id].board }); render();
+}
 function render() {
+  useLook(store.look); drawLooks();
   counts.forEach(j => j.on = false); counts = [];
   if (store.view === 'game' && !store.game) store.view = 'home';
   if (store.view === 'train' && !store.coach.run) store.view = 'coach';
@@ -617,7 +645,7 @@ function savePerson(name, nick) {
   go('profile', i ? 'people' : null); toast(t('saved'));
 }
 const ACT = {
-  home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
+  look: v => setLook(JSON.parse(v)), home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
   sub: v => go('profile', v), back() { store.view === 'home' ? go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },

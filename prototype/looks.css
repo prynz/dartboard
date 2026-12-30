@@ -1,0 +1,69 @@
+/* Leiste über dem Handy: Designs durchklicken */
+#looks{display:none}
+.framed #stage{padding-top:68px}
+.framed #looks{display:flex;position:absolute;z-index:40;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);align-items:center;gap:4px;padding:4px;border-radius:26px;background:#1c1c1a;color:#fff;font:600 16px/1.2 "Sofia Sans",system-ui,sans-serif}
+#looks button{min-height:44px;border-radius:22px;padding:0 18px;color:#d5d5cf;white-space:nowrap;flex:none}
+#looks .arr{width:44px;padding:0;display:grid;place-items:center;color:#fff}
+#looks div{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#looks [aria-pressed=true]{background:#fff;color:#1c1c1a}
+#looks :focus-visible{outline-color:#8fca7c;outline-offset:-3px}
+
+/* ---------- Poster: dunkles Waldgrün, bunte Flächen, Plakatschrift ---------- */
+[data-look=poster]{--num:"Anton","Sofia Sans Extra Condensed","Arial Narrow",sans-serif;--k:#18211d;font-synthesis:none}
+[data-look=poster] body{font-family:"Figtree",system-ui,sans-serif}
+[data-look=poster].framed body{background:#e9efe9}
+[data-look=poster].framed #phone{box-shadow:inset 0 0 0 2px #a9c7ba,inset 0 0 0 5px #4f7a6a,inset 0 0 0 6px #23382f,14px 26px 50px #0b2a1c40,4px 8px 14px #0b2a1c30}
+[data-look=poster].framed #phone:before,[data-look=poster].framed #phone:after{background:#4f7a6a}
+[data-look=poster].framed #phone:before{box-shadow:0 78px #4f7a6a,0 -58px 0 -1px #4f7a6a}
+[data-look=poster].framed #screen{--st:52px}[data-look=poster].framed #status{height:52px;padding-top:6px}
+[data-look=poster] #notch{top:11px;width:112px;height:32px;margin-left:-56px;border-radius:16px}[data-look=poster] #notch:before{display:none}[data-look=poster] #notch:after{left:88px;top:10px}
+
+[data-look=poster] :is(h1,.sheet h2,.plan h2){text-transform:uppercase;font-weight:400;letter-spacing:.005em;line-height:1.12}
+[data-look=poster] h1{font-size:38px}[data-look=poster] .bar h1{font-size:28px}[data-look=poster] .sheet h2{font-size:34px}[data-look=poster] .plan h2{font-size:28px}
+[data-look=poster] .view{position:relative}
+[data-look=poster] :is(.rows,details,.plan,.tip){border-radius:26px}
+[data-look=poster] :is(.bar,.top) .ico:first-child{background:var(--up);border-radius:50%;margin:0 8px 0 10px}
+[data-look=poster] .top>.ico:first-child{margin:0 8px 0 6px}
+[data-look=poster] .btn{border-radius:28px}
+[data-look=poster] .btn.go{font:400 20px/1 var(--num);text-transform:uppercase;letter-spacing:.02em}
+[data-look=poster] .segc,[data-look=poster] .segc:before{border-radius:24px}
+[data-look=poster] .tile{border-radius:50%;font-size:18px}
+[data-look=poster] input[type=text]{border-radius:26px;padding:0 20px}
+[data-look=poster] .card0{border-radius:26px}[data-look=poster] .card0 b{font-size:26px;line-height:1.2;text-transform:uppercase}
+[data-look=poster] .kpi b{font-size:34px;line-height:1.15}[data-look=poster] .goalr b{font-size:22px}
+/* schwebende Navigation */
+[data-look=poster] .view:has(>nav) .page{padding-bottom:104px}
+[data-look=poster] nav{position:absolute;z-index:4;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:2px;padding:5px;border-radius:32px;background:#35433cf2;box-shadow:0 10px 28px #0007}
+[data-look=poster] nav button{display:flex;align-items:center;gap:8px;min-width:58px;min-height:52px;padding:0 16px;justify-content:center;border-radius:27px;color:#fff;font-size:15px}
+[data-look=poster] nav .i{padding:0;background:none!important;color:inherit!important}
+[data-look=poster] nav span{display:none}[data-look=poster] nav [aria-current=page]{background:var(--go);color:var(--k)}[data-look=poster] nav [aria-current=page] span{display:inline}
+/* Start */
+.ph{display:flex;align-items:center;justify-content:space-between;margin:-10px 0 12px}.ph>b{font:400 24px/1 var(--num);text-transform:uppercase;letter-spacing:.01em}.ph .ico{background:var(--up);border-radius:50%}
+.hero{display:flex;flex-direction:column;align-items:center;position:relative;width:100%;height:clamp(300px,48cqh,440px);border-radius:32px;background:#ffcb4d;color:var(--k);overflow:hidden;padding-top:18px;isolation:isolate}
+.hero small{font-weight:600;font-size:15px}.hero b{text-transform:uppercase;white-space:nowrap;position:relative}
+.hero .l1{font:400 100px/1.12 var(--num);margin-top:2px}.hero .l2{font:900 40px/.8 "Archivo","Figtree",sans-serif;font-stretch:125%;letter-spacing:-.03em}
+.hero .board{position:absolute;z-index:-1;width:104%;max-width:none;left:-2%;top:max(46%,164px);overflow:visible}
+.hero .board{z-index:1}
+.glass{position:absolute;z-index:2;left:12px;right:12px;bottom:12px;min-height:54px;border-radius:27px;padding:4px 5px 4px 20px;display:flex;align-items:center;gap:10px;background:#18211de6;color:#fff;font-weight:600;font-size:16px;text-align:left}
+.glass span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.glass i{width:44px;height:44px;border-radius:50%;background:#8fca7c;color:var(--k);display:grid;place-items:center;flex:none}
+.cs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:14px -16px 0;padding:0 16px}
+.cs button{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 18px 0 5px;border-radius:25px;background:var(--up);font-weight:600;font-size:15px;white-space:nowrap;flex:none}
+.cs i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--k);background:#a9d46f}.cs button:nth-child(2) i{background:#9cc3f5}.cs button:nth-child(3) i{background:#ffcb4d}.cs button:nth-child(4) i{background:#f5a79c}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mc{position:relative;height:178px;border-radius:26px;overflow:hidden;background:var(--m);color:var(--k);padding:16px 16px;text-align:left;display:flex;flex-direction:column;isolation:isolate}
+.mc b{font:400 25px/1.12 var(--num);text-transform:uppercase}.mc small{font-size:14px;line-height:1.3;font-weight:600;margin-top:4px}
+.mc u{position:absolute;z-index:-1;right:-6px;bottom:-26px;text-decoration:none;font:400 104px/1 var(--num);color:color-mix(in oklab,var(--m),#000 17%);white-space:nowrap}.mc u .i{width:128px;height:128px;stroke-width:2.6;margin:0 -8px 4px 0}
+.mc.shanghai u{font-size:72px;bottom:-12px}
+.mc.x01{--m:#f5a79c}.mc.cricket{--m:#a9d46f}.mc.coach{--m:#9cc3f5}.mc.clock{--m:#ffcb4d}.mc.shanghai{--m:#d3b6f3}.mc.bobs{--m:#f5a79c}
+/* Einrichtung: Farbfläche bis unter die Statusleiste */
+[data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
+[data-look=poster] .view:has(.ban) .page{padding-top:0}
+.ban{position:relative;height:calc(var(--st) + 206px);margin:0 -16px 20px;background:#7dbb69;overflow:hidden;isolation:isolate}
+.ban b{position:absolute;left:0;right:0;top:calc(var(--st) - 14px);text-align:center;font:400 100px/1.06 var(--num);text-transform:uppercase;color:#66a453;white-space:nowrap}
+.ban .board{position:absolute;width:250px;left:50%;margin-left:-125px;top:calc(var(--st) + 28px);overflow:visible}
+/* Spiel */
+[data-look=poster] .card{border-radius:26px;padding:10px 16px}[data-look=poster] .card strong{font-weight:400;font-size:clamp(34px,7.2cqh,58px);line-height:1.12}
+[data-look=poster] .slot{border-radius:26px}[data-look=poster] .slot b{font-size:20px;line-height:1.1}[data-look=poster] .slot.sum b{font-size:28px}
+[data-look=poster] .board text{font-weight:400}
+[data-look=poster] .mt u{font-size:18px}
+[data-look=poster] .tv .pl strong{font-size:150px;line-height:1}[data-look=poster] .tv:has(.cm) .pl strong{font-size:104px}

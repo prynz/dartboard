@@ -17,6 +17,7 @@ export const THEMES = {
   arena: { name: ['Arena', 'Arena'], dark: true, bg: '#000000', up: '#171717', up2: '#2b2b2b', line: '#444444', ink: '#ffffff', dim: '#b0b0b0', acc: '#e8ff3a', go: '#ffffff', good: '#5fe08a', bad: '#ff7a6b' },
   retro: { name: ['Retro', 'Retro'], dark: false, bg: '#ffc93c', up: '#ffdb7a', up2: '#ffeab3', line: '#a87400', ink: '#2b1a08', dim: '#5e4210', acc: '#b3261e', go: '#2b1a08', good: '#14532d', bad: '#9c1c12' },
   fjord: { name: ['Fjord', 'Fjord'], dark: true, bg: '#0f3440', up: '#184553', up2: '#24596a', line: '#3b7689', ink: '#f2fbfd', dim: '#b2d3dc', acc: '#ffb199', go: '#f2fbfd', good: '#8be3c9', bad: '#ffab9c' },
+  market: { name: ['Markt', 'Market'], dark: true, bg: '#18211d', up: '#242f2a', up2: '#35433c', line: '#5a6e64', ink: '#ffffff', dim: '#b4c2ba', acc: '#ffcb4d', go: '#8fca7c', good: '#8fca7c', bad: '#ff9a85' },
 };
 
 // s Single, d Double, t Triple: jeweils [Feld der 20, Feld der 1]; b: [Bull 50, Bull 25]
@@ -28,6 +29,7 @@ export const BOARDS = {
   neon: { name: ['Neon', 'Neon'], s: ['#08080c', '#1d1d29'], d: ['#3a0a24', '#06332c'], t: ['#3a0a24', '#06332c'], b: ['#3a0a24', '#06332c'], line: '#6d6d92', rim: '#08080c', ink: { d: ['#ff7ab8', '#48f0d0'], t: ['#ff7ab8', '#48f0d0'], b: ['#ff7ab8', '#48f0d0'] } },
   // Farbe nach Funktion statt im Wechsel: auch bei Rot-Grün-Schwäche eindeutig
   clear: { name: ['Klar', 'Clear'], s: ['#1d1d1f', '#ffffff'], d: ['#ffd000', '#ffe15c'], t: ['#0a5fd8', '#1a49a8'], b: ['#ffd000', '#0a5fd8'], line: '#000000', rim: '#1d1d1f' },
+  market: { name: ['Markt', 'Market'], s: ['#2a3832', '#f6f2e4'], d: ['#f27b62', '#7dbb69'], t: ['#f27b62', '#7dbb69'], b: ['#ffcb4d', '#7dbb69'], line: '#18211d', rim: '#0f1613' },
 };
 export const inks = (b, k) => b.ink?.[k] || b[k].map(inkOn);
 

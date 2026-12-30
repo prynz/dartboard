@@ -15,7 +15,7 @@ function fit() {
   let left = innerWidth;
   if (framed && !only) {
     const [w, h] = SIZES[size], W = w + 2 * EDGE, H = h + 2 * EDGE, side = innerWidth >= 860;
-    const k = Math.min(1, (innerHeight - (side ? 48 : 104)) / H, (innerWidth - (side ? 260 : 40)) / W);
+    const k = Math.min(1, (innerHeight - 68 - (side ? 24 : 84)) / H, (innerWidth - (side ? 260 : 40)) / W);
     $('stage').classList.toggle('side', side);
     px($('phone'), W, H); $('phone').style.transform = `scale(${k})`; px($('slot'), W * k, H * k);
     $('sizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.value === 'TV' ? both : b.value === size));
@@ -23,7 +23,7 @@ function fit() {
     left = innerWidth - W * k - 112 - 2 * 36 - 48;
   } else for (const id of ['phone', 'slot']) $(id).removeAttribute('style');
   if (both || only) {
-    const [W, H] = only ? [1280, 720] : [1312, 752], k = only ? Math.min(innerWidth / W, innerHeight / H) : Math.min(left / W, (innerHeight - 60) / H, 1);
+    const [W, H] = only ? [1280, 720] : [1312, 752], k = only ? Math.min(innerWidth / W, innerHeight / H) : Math.min(left / W, (innerHeight - 100) / H, 1);
     $('tvb').style.transform = `scale(${k})`; px($('tvslot'), W * k, H * k);
     if (!was) dispatchEvent(new Event('tv'));
   }
