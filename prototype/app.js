@@ -1,5 +1,6 @@
 import { ORDER, CRICKET, MISS, BOTS, points, label, replay, undo, correct, suggest, checkout, botThrow, moment } from './engine.js';
 import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
+import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 
@@ -16,11 +17,12 @@ const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
   values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
-  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, vib: true, on: true, vol: .7, callLang: 'en', ...MOODS.calm },
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
   game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
   history: [],
+  coach: { min: 10, sessions: [], run: null, demo: false },
 });
 let store = defaults();
 const load = o => {
@@ -29,7 +31,7 @@ const load = o => {
   // Stand der ersten Prototyp-Version: nur Namen, keine Profile
   if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
   if (!o.people.length) o.people = base.people;
-  store = { ...base, ...o, set: { ...base.set, ...o.set } };
+  store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach } };
   if (!THEMES[store.set.theme]) store.set.theme = 'plum';
   if (!BOARDS[store.set.board]) store.set.board = 'lounge';
 };
@@ -46,7 +48,7 @@ const num = (x, k = 1) => Number.isFinite(x) ? x.toLocaleString(li() ? 'en-GB' :
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const ICON = {
   back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
-  play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
+  play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
   flow: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', people: 'M9 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20c0-4 3-5.500 6.500-5.500s6.500 1.500 6.500 5.500M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.800c2.500.7 3.500 2.500 3.500 5.200', data: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', edit: 'M4 20l1-5L16 4l4 4L9 19z', bot: 'M5 9h14v10H5zM12 9V5M9 14h.01M15 14h.01',
   cricket: 'M6 18L18 6M6 6l12 12M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19', clock: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 3M21 5v7h-7',
@@ -76,7 +78,7 @@ function wake() { // Browser erlauben Ton erst nach einer Berührung
 }
 function ambience() {
   if (!snd) return;
-  const s = store.set, live = store.view === 'game' && S?.phase !== 'over' && !document.hidden;
+  const s = store.set, live = (store.view === 'game' && S?.phase !== 'over' || store.view === 'train') && !document.hidden;
   snd.ambience(s.on && live ? s.amb : 0);
 }
 function hush() { try { speechSynthesis.cancel(); } catch {} snd?.speaking(false); }
@@ -138,7 +140,7 @@ function ripple(x, y) {
 function toast(text) {
   fx.querySelectorAll('.toast').forEach(e => e.remove());
   const e = spawn('toast', esc(text)); setTimeout(() => e.remove(), 1900);
-  if (!calm.matches) e.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' });
+  if (!calm.matches) e.animate([{ opacity: 0, translate: '0 -14px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' });
 }
 function celebrate(big, small, ms) {
   fx.querySelectorAll('.cele').forEach(e => e.remove());
@@ -208,22 +210,26 @@ function hitTest(svg, e) {
 const spoken = x => !x.n ? 'Miss' : x.n === 25 ? (x.m === 2 ? 'Bull' : 'Single Bull') : ['', 'Single', 'Double', 'Triple'][x.m] + ' ' + x.n;
 
 /* ---------- Spielansicht ---------- */
-let S = null, edit = null, sheet = true, timer = 0, cursor = null, ui = {};
+let S = null, T = null, own = 0, edit = null, sheet = true, timer = 0, cursor = null, ui = {};
 const title = c => c.mode === 'x01' ? String(c.start) : c.mode === 'cricket' && c.cut ? 'Cut Throat' : NAMES[c.mode];
 function afterThrow() {
   sheet = true; render();
   const m = moment(S); if (m) react(m, S.players[m.p], S.cfg.mode);
 }
 function dartIn(x) {
+  if (store.view === 'train') return trainDart(x);
   const g = store.game;
   if (edit !== null) { g.ev = correct(g.cfg, g.ev, edit, x); edit = null; }
   else if (S.phase === 'throw') g.ev.push(x);
   else return;
+  feel(x); afterThrow();
+}
+function feel(x) {
   if (store.set.vib) try { navigator.vibrate?.(x.m > 1 ? [10, 30, 14] : 12); } catch {}
   if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss();
-  afterThrow();
 }
 function next() {
+  if (store.view === 'train') return trainNext();
   edit = null; store.game.ev.push('next'); render();
   const p = S.players[S.cur];
   if (S.cfg.mode === 'x01' && p.in && checkout(p.score, 3, S.cfg.out)) say(store.set.callLang === 'en' ? `${callName(p)}, you require ${p.score}` : `${callName(p)}, Rest ${p.score}`);
@@ -235,6 +241,7 @@ function archive() { // Fertiges Spiel genau einmal in den Verlauf; nach Rückg�
 }
 function schedule() {
   clearTimeout(timer);
+  if (store.view === 'train' && T.phase === 'next' && store.auto && !ui.ask) timer = setTimeout(next, 1800);
   if (store.view !== 'game' || edit !== null || ui.ask) return;
   const bot = S.players[S.cur].bot;
   if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
@@ -273,9 +280,14 @@ function message(sug) {
   }
   return ['', l === 1 ? t('mLeft1') : t('mLeft', l)];
 }
+const topTools = () => `<button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${store.set.on}" aria-label="${t('sound')}">${icon(store.set.on ? 'sound' : 'mute')}</button>
+    <button class="sw" role="switch" data-a="values" aria-checked="${store.values}">${t('values')}<i></i></button>`;
+const boardArea = (active, aim, free) => `<div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim, cls: free ? '' : 'lock', attrs: `id="board" tabindex="0" role="application" aria-label="${t('board')}"` })}<div id="loupe" hidden></div></div>`;
+const actBar = (canUndo, free, act, off, text) => `<div class="act${store.set.hand === 'left' ? ' l' : ''}"><button class="btn" data-a="undo" aria-label="${t('undo')}" ${canUndo ? '' : 'disabled'}>${icon('undo')}</button>
+    <button class="btn" data-a="miss" ${free ? '' : 'disabled'}>Miss 0</button><button class="btn go" data-a="${act}" ${off ? 'disabled' : ''}>${text}</button></div>`;
 function gameView() {
   const p = S.players[S.cur], v = S.visit, c = S.cfg, n = v.darts.length, cs = colorsOf(S.players), set = store.set;
-  const sug = p.bot || (c.mode === 'x01' && !set.hint) ? [] : suggest(S, person(p.name) === store.people[0] ? set.fav : 0);
+  const sug = p.bot || (c.mode === 'x01' && !set.hint) ? [] : suggest(S, person(p.name) === store.people[0] ? set.fav || (set.own ? own : 0) : 0);
   const [mc, mt] = message(sug);
   const free = edit !== null || (S.phase === 'throw' && !p.bot);
   const active = c.mode === 'x01' ? null : c.mode === 'cricket' ? x => CRICKET.includes(x.n) && S.players.some(q => q.marks[x.n] < 3)
@@ -285,8 +297,7 @@ function gameView() {
   return `<div class="view" data-key="game" style="--c:${cs[S.cur]}">
   <div class="top"><button class="ico" data-a="home" aria-label="${t('back')}">${icon('back')}</button>
     <div><b>${title(c)}${c.mode === 'x01' ? ' ' + { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] : ''}</b><small class="dim">${roundInfo()}</small></div>
-    <button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${set.on}" aria-label="${t('sound')}">${icon(set.on ? 'sound' : 'mute')}</button>
-    <button class="sw" role="switch" data-a="values" aria-checked="${store.values}">${t('values')}<i></i></button></div>
+    ${topTools()}</div>
   <div class="cards">${S.players.map((q, i) => `<div class="card${i === S.cur ? ' cur' : ''}${q.out ? ' gone' : ''}" style="--c:${cs[i]}"><div class="nm">${esc(q.name)}</div><strong>${c.mode === 'clock' ? tgt(q.target) : q.score}</strong><div class="subl">${cardSub(q)}</div></div>`).join('')}</div>
   ${c.mode === 'cricket' ? cricketTable(cs) : ''}
   <div class="visit">${[0, 1, 2].map(i => {
@@ -295,10 +306,8 @@ function gameView() {
     return `<div data-key="e${i}" class="slot${i === n && S.phase === 'throw' ? ' now' : ''}${g ? ' ghost' : ''}"><b>${g ? label(g) : ''}</b><small>${g ? t('tip') : 'Dart ' + (i + 1)}</small></div>`;
   }).join('')}<div class="slot sum"><b>${v.bust ? 0 : c.mode === 'clock' ? '+' + v.score : v.score}</b><small>${t(c.mode === 'clock' ? 'hits' : 'visit')}</small></div></div>
   <div class="msg ${mc}" role="status">${mt}</div>
-  <div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim: edit === null && c.mode === 'x01' ? sug[0] : null, cls: free ? '' : 'lock', attrs: `id="board" tabindex="0" role="application" aria-label="${t('board')}"` })}<div id="loupe" hidden></div></div>
-  <div class="act${set.hand === 'left' ? ' l' : ''}"><button class="btn" data-a="undo" aria-label="${t('undo')}" ${store.game.ev.length ? '' : 'disabled'}>${icon('undo')}</button>
-    <button class="btn" data-a="miss" ${free ? '' : 'disabled'}>Miss 0</button>
-    <button class="btn go" data-a="${S.phase === 'over' ? 'result' : 'next'}" ${S.phase === 'throw' || edit !== null ? 'disabled' : ''}>${main}</button></div>
+  ${boardArea(active, edit === null && c.mode === 'x01' ? sug[0] : null, free)}
+  ${actBar(store.game.ev.length, free, S.phase === 'over' ? 'result' : 'next', S.phase === 'throw' || edit !== null, main)}
   </div>${S.phase === 'over' && sheet && edit === null ? resultSheet() : ''}`;
 }
 function rowsFor(s) {
@@ -320,7 +329,7 @@ const seg = (act, k, cur, opts) => { const i = opts.findIndex(o => o[0] === cur)
 const optRow = (x, hint, ctl) => `<div class="row wrap"><span><b>${x}</b>${hint ? `<small>${hint}</small>` : ''}</span>${ctl}</div>`;
 const flag = (act, k, on, x, hint) => `<button class="row sw" role="switch" data-a="${act}" data-v="${k}" aria-checked="${on}"><span><b>${x}</b>${hint ? `<small>${hint}</small>` : ''}</span><i></i></button>`;
 const link = (act, v, ic, x, val) => `<button class="row" data-a="${act}" data-v="${v}"><span class="tile">${icon(ic)}</span><span><b>${x}</b></span>${val ? `<span class="val">${val}</span>` : ''}${icon('fwd')}</button>`;
-const TABS = [['home', 'play', 'play'], ['stats', 'stats', 'stats'], ['profile', 'profile', 'profile']];
+const TABS = [['home', 'play', 'play'], ['coach', 'coach', 'coach'], ['stats', 'stats', 'stats'], ['profile', 'profile', 'profile']];
 const tabs = v => `<nav>${TABS.map(([k, ic, x]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${icon(ic)}${t(x)}</button>`).join('')}</nav>`;
 const page = (key, body) => `<div class="view" data-key="${key}"><div class="page">${body}</div>${tabs(key)}</div>`;
 const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button><h1>${head}</h1></div><div class="page">${body}</div>${foot}</div>`;
@@ -334,7 +343,7 @@ function homeView() {
   return page('home', `<div class="head"><h1>${t('hello', esc(store.people[0].name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(store.people[0].name, store.people[0].color)}</button></div>
   ${run ? `<button class="card0" data-a="resume"><span><b>${t('resume', title(g.cfg))}</b><small>${who4(g.cfg.players)}</small></span>${icon('fwd')}</button>`
     : c.players.length ? `<button class="card0" data-a="start"><span><b>${t('again')}</b><small>${title(c)} · ${who4(c.players)}</small></span>${icon('fwd')}</button>` : ''}
-  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<h2>${t('training')}</h2>${modes(['clock', 'shanghai', 'bobs'])}`);
+  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<h2>${t('training')}</h2><div class="rows" style="margin-bottom:10px">${link('coach', '', 'coach', t('coach'), '').replace('</b>', `</b><small>${t('cRow')}</small>`)}</div>${modes(['clock', 'shanghai', 'bobs'])}`);
 }
 function setupView() {
   const c = store.setup, m = c.mode, S1 = (k, o) => seg('opt', k, c[k], o), nums = a => a.map(n => [n, n]);
@@ -392,6 +401,88 @@ function statsView() {
   ${r.games.map(({ id, s }) => `<details data-key="g${id}"><summary><span>${title(s.cfg)}: ${headline(s)}</span><small class="dim">${new Date(id).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short' })}</small>${icon('fwd')}</summary><div class="in">${statTable(s)}</div></details>`).join('') || `<p class="dim">${t('noFin')}</p>`}`);
 }
 
+/* ---------- Coach ---------- */
+// Bezieht sich immer auf das eigene Profil (people[0]).
+let demoCache = null, bar = null;
+const pct = x => num(x * 100, 0) + '\u00a0%';
+function coachData(demo = store.coach.demo) {
+  const today = dayKey(Date.now());
+  if (demo && demoCache?.day !== today) demoCache = { day: today, runs: sample(Date.now()) };
+  const mine = store.coach.sessions.filter(r => !!r.demo === demo), sessions = demo ? [...demoCache.runs, ...mine] : mine;
+  const items = sessions.map(r => ({ id: r.id, tries: state(r).tries }));
+  if (!demo) {
+    const me = store.people[0].name, live = store.game && !store.game.id && !store.game.cfg.demo ? [{ id: Date.now(), ...store.game }] : [];
+    for (const h of [...store.history, ...live]) {
+      const i = h.cfg.players.findIndex(p => p.name === me && !p.bot); if (h.cfg.demo || i < 0) continue;
+      items.push({ id: h.id, tries: gameTries(replay(h.cfg, h.ev), i) });
+    }
+  }
+  return { sessions, an: analyse(items.sort((a, b) => a.id - b.id).flatMap(x => x.tries)) };
+}
+const drillName = d => d.type === 'score' ? t('dScore') : d.type === 'dbl' ? t('dDbl', d.n) : d.type === 'co' ? t('dCo', d.n, d.n2) : t('dCheck');
+const drillTile = d => d.type === 'score' ? 'T20' : d.type === 'dbl' ? 'D' + d.n : d.type === 'co' ? icon('play') : 'D';
+function why(d, an) {
+  if (d.type === 'score') return t('wScore'); if (d.type === 'co') return t('wCo'); if (d.type === 'check') return '';
+  const x = an.get(d.n); return !x ? t('wNone') : x.t < SURE ? t('wFew', x.t) : t('wDbl', x.h, x.t, pct(an.avg));
+}
+const minutes = p => Math.max(1, Math.round(p.reduce((a, d) => a + d.list.length, 0) * 27 / 60));
+function todayPlan(cd) { return plan(cd.an, store.coach.min, cd.sessions.at(-1), dayKey(Date.now()) + cd.sessions.length); }
+function coachView() {
+  const c = store.coach, now = Date.now(), cd = coachData(), { an, sessions } = cd, ids = sessions.map(r => r.id), p = todayPlan(cd), first = p[0].type === 'check', n = streak(ids, now), done = ids.some(i => dayKey(i) === dayKey(now));
+  const focus = p.filter(d => d.type === 'dbl').map(d => an.get(d.n)).find(d => d?.drift), dr = focus?.drift;
+  const tip = dr && (dr.k === 'in' ? t('tIn', focus.n) : dr.k === 'out' ? t('tOut', focus.n) : t('tSide', focus.n, dr.n));
+  const known = an.doubles.filter(d => d.n !== 25 && d.t >= 6).sort((a, b) => a.fair - b.fair), top = Math.max(.1, ...known.map(d => d.rate));
+  const runs = sessions.slice(-12).map(r => ({ r, q: rateOf(r), x: state(r).tries })), hi = Math.max(.1, ...runs.map(x => x.q)), sel = runs[bar ?? runs.length - 1] || runs.at(-1);
+  const date = i => new Date(i).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+  return page('coach', `<h1>${t('coach')}</h1>
+  ${c.demo ? `<div class="note"><span>${t('cSampleOn')}</span><button data-a="sample">${t('cSampleOff')}</button></div>` : ''}
+  <div class="week">${week(ids, now).map(d => `<div class="${d.done ? 'done' : ''}${d.today ? ' now' : ''}">${new Date(d.t).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { weekday: 'short' }).slice(0, 2)}<i>${d.done ? icon('check') : ''}</i></div>`).join('')}</div>
+  <p class="sm dim" style="text-align:center;margin-top:10px">${n > 1 ? t('cStreak', n) : n ? t('cStreak1') : t('cStreak0')}</p>
+  <div class="plan"><h2>${c.run ? t('cResume') : first ? t('cCheckT') : done ? t('cDone') : t('cToday')}</h2>
+  ${first && !c.run ? `<p class="dim">${t('cCheck')}</p>` : ''}
+  ${first || c.run ? '' : `<div style="margin-top:12px">${seg('cmin', '', c.min, [[5, t('cMin', 5)], [10, t('cMin', 10)], [20, t('cMin', 20)]])}</div>`}
+  <div class="rows" style="margin-top:8px">${(c.run?.drills || (first ? [] : p)).map(d => `<div class="row"><span class="tile">${drillTile(d)}</span><span><b>${drillName(d)}</b><small>${why(d, an)}</small></span>${d.goal ? `<span class="val">${t('goal', d.goal)}</span>` : ''}</div>`).join('')}</div>
+  <button class="btn go" style="margin-top:12px" data-a="train">${c.run ? t('cResume') : done ? t('cAgain') : t('cStart')}</button>
+  <p class="dim sm" style="text-align:center;margin-top:8px">${c.run ? '' : t('cAbout', minutes(p))}</p>${c.run ? `<button class="btn line" data-a="droprun">${t('cDrop')}</button>` : ''}</div>
+  ${!c.demo && first ? `<button class="btn line w" style="margin-top:14px" data-a="sample">${t('cSample')}</button>` : ''}
+  ${tip ? `<p class="tip">${tip}</p>` : ''}
+  ${known.length ? `<h2>${t('cDoubles')}</h2>${known.slice(0, 8).map(d => `<div class="hb"><b>D${d.n}</b><div class="${d.t < SURE ? 'few' : ''}"><i style="width:${(d.rate / top * 100).toFixed(1)}%"></i></div><span>${pct(d.rate)} <small>${t('cOf', d.h, d.t)}</small></span></div>`).join('')}<p class="dim sm" style="margin-top:8px">${t('cDoublesH')}</p>` : ''}
+  ${runs.length > 1 ? `<h2>${t('cTrend')}</h2><p style="margin-bottom:10px"><b>${pct(sel.q)}</b><span class="dim"> · ${date(sel.r.id)}, ${t('cOf', sel.x.filter(x => x.d.n === x.n && x.d.m === 2).length, sel.x.length)}</span></p><div class="vb">${runs.map((x, i) => `<button data-a="bar" data-v="${i}" aria-pressed="${x === sel}" aria-label="${date(x.r.id)}: ${pct(x.q)}"><i style="height:${(x.q / hi * 100).toFixed(1)}%"></i></button>`).join('')}</div><p class="dim sm" style="margin-top:8px">${t('cTrendH')}</p>` : ''}
+  <p class="dim sm" style="margin-top:22px">${t('cBasis')}</p>`);
+}
+function trainView() {
+  const run = store.coach.run, s = T, d = run.drills[s.i], r = s.res[s.i], co = d.type === 'co', free = s.phase === 'throw', n = s.darts.length, c = store.people[0].color;
+  const route = co && free ? checkout(s.rem, 3 - n, 'double', coDouble(d, s.target)) || [] : [], count = d.type === 'score' ? t('cMarks') : co ? t('sCo') : t('cHits');
+  const active = co ? null : d.type === 'score' ? x => x.n === 20 : x => x.n === s.target && x.m === 2;
+  const [mc, mt] = s.event === 'hit' ? ['good', t('mHit')] : s.event === 'bust' ? ['bad', t('mCoBust')] : !free ? ['', t('mPull')] : route.length ? ['good', t('mCheck', route.map(label).join(', '))] : ['', n === 2 ? t('mLeft1') : t('mLeft', 3 - n)];
+  return `<div class="view" data-key="train" style="--c:${c}">
+  <div class="top"><button class="ico" data-a="coach" aria-label="${t('back')}">${icon('back')}</button><div><b>${drillName(d)}</b><small class="dim">${t('cStep', s.i + 1, run.drills.length)}</small></div>${topTools()}</div>
+  <div class="cards"><div class="card cur"><div class="nm">${t('cVisit', r.done + (free ? 1 : 0), d.list.length)}</div><strong>${co ? s.rem : d.type === 'score' ? 'T20' : 'D' + s.target}</strong></div>
+  <div class="card" style="flex-grow:1.2"><div class="nm">${count}</div><strong>${r.hits}</strong><div class="subl">${d.goal ? t('goal', d.goal) : t('noGoal')}</div></div></div>
+  <div class="steps">${s.res.map(x => `<i style="flex:${x.list.length}"><u style="width:${x.done / x.list.length * 100}%"></u></i>`).join('')}</div>
+  <div class="visit">${[0, 1, 2].map(i => { const x = s.darts[i], g = route[i - n]; return x ? `<div data-key="d${i}${label(x)}" class="slot set"><b>${x.n ? label(x) : 'Miss'}</b><small>${points(x)}</small></div>` : `<div data-key="e${i}" class="slot${i === n && free ? ' now' : ''}${g ? ' ghost' : ''}"><b>${g ? label(g) : ''}</b><small>${g ? t('tip') : 'Dart ' + (i + 1)}</small></div>`; }).join('')}<div class="slot sum"><b>+${s.got}</b><small>${count}</small></div></div>
+  <div class="msg ${mc}" role="status">${mt}</div>${boardArea(active, route[0], free)}
+  ${actBar(run.ev.length, free, 'next', free, free ? t('dartOf', n + 1) : t('nextVisit'))}</div>${s.phase === 'over' ? trainSheet() : ''}`;
+}
+const reached = s => s.res.filter(r => r.goal && r.hits >= r.goal).length;
+function trainSheet() {
+  const goals = T.res.filter(r => r.goal).length;
+  return `<div class="sheet" data-key="trained"><div role="dialog" aria-label="${t('cResult')}"><h2>${t('cResult')}</h2>${goals ? `<p class="dim">${t('cSaved', reached(T), goals)}</p>` : ''}<div style="margin:12px 0 20px">
+  ${goals ? T.res.map(r => `<div class="goalr"><span>${drillName(r)}<br><small class="dim">${t('goal', r.goal)}</small></span><b>${r.hits}</b>${r.hits >= r.goal ? icon('check') : '<svg class="i" aria-hidden="true"></svg>'}</div>`).join('')
+    : [...new Set(T.res[0].list)].map(n => { const a = T.tries.filter(x => x.n === n); return `<div class="goalr"><span>Double ${n}</span><b>${a.filter(x => x.d.n === n && x.d.m === 2).length}/${a.length}</b></div>`; }).join('')}</div>
+  <div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button><button class="btn go" data-a="trained">${t('cSave')}</button></div></div></div>`;
+}
+const callTarget = () => { if (T.phase === 'throw' && T.rem && !T.darts.length) say(String(T.rem)); };
+function trainDart(x) {
+  if (T.phase !== 'throw') return;
+  store.coach.run.ev.push(x); feel(x); render();
+  if (T.phase === 'throw') return;
+  const r = T.res[T.i], crowd = store.set.crowd && sound();
+  if (T.event === 'hit') { say(store.set.callLang === 'en' ? 'Game shot!' : 'Game Shot!'); if (crowd) crowd.cheer(1); }
+  else if (r.goal && r.hits >= r.goal && r.hits - T.got < r.goal) { toast(t('mGoal', drillName(r))); if (crowd) crowd.cheer(1); }
+}
+function trainNext() { store.coach.run.ev.push('next'); render(); callTarget(); }
+
 /* ---------- Profil ---------- */
 const moodOf = s => Object.keys(MOODS).find(k => Object.entries(MOODS[k]).every(([a, b]) => s[a] === b)) || 'own';
 const MOODN = { calm: 'calm', pub: 'pubS', arena: 'arenaS', own: 'fine' };
@@ -432,8 +523,9 @@ function soundView() {
   ${flag('flag', 'crowd', s.crowd, t('sCrowd'), t('sCrowdHint'))}${slider('amb', s.amb, t('sAmb'))}${flag('flag', 'chant', s.chant, t('sChant'), t('sChantHint'))}</div></details>
   <p class="dim sm" style="margin-top:16px">${t('proto')}</p>`);
 }
-const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
-const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${store.history.length ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${store.history.length}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
+const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
+const nHist = () => store.history.length + store.coach.sessions.length;
+const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
 const SUBS = { setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
 const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
 
@@ -455,11 +547,13 @@ function kids(a, b) {
 function render() {
   counts.forEach(j => j.on = false); counts = [];
   if (store.view === 'game' && !store.game) store.view = 'home';
-  const wasGame = app.dataset.v === 'game', old = [...app.querySelectorAll('.card strong')].map(e => e.textContent);
+  if (store.view === 'train' && !store.coach.run) store.view = 'coach';
+  const wasGame = app.dataset.v === store.view, old = [...app.querySelectorAll('.card strong')].map(e => e.textContent);
   document.documentElement.lang = store.set.lang; document.documentElement.style.cssText = themeCss(THEMES[store.set.theme]);
   if (store.view === 'game') { S = replay(store.game.cfg, store.game.ev); archive(); }
+  if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
-  const html = store.view === 'game' ? gameView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, profile: profileView }[store.view]();
+  const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
   tpl.innerHTML = (html + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
   kids(app, tpl.content);
   app.dataset.v = store.view;
@@ -468,10 +562,11 @@ function render() {
     const row = app.querySelector('.cards'), cur = app.querySelector('.card.cur');
     row.scrollTo({ left: cur.offsetLeft - row.offsetLeft - 10, behavior: wasGame && !calm.matches ? 'smooth' : 'auto' });
   }
-  if (S) schedule();
+  if (store.view === 'train' && wasGame) countUp(old);
+  schedule();
   ambience(); save();
 }
-const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; render(); };
+const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; if (view === 'game') own = costs(coachData(false).an); render(); };
 function startGame(cfg) {
   store.game = { cfg: structuredClone(cfg), ev: [] }; sheet = true; go('game');
   const p = S.players[0], en = store.set.callLang === 'en';
@@ -502,7 +597,14 @@ const ACT = {
     if (v === 'amb') { a.ambience(store.set.amb || .5); clearTimeout(later[0]); later[0] = setTimeout(ambience, 4500); return; }
     react({ k: v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
   },
-  miss: () => dartIn({ ...MISS }), next, undo() { const g = store.game; edit = null; hush(); g.ev = undo(g.cfg, g.ev); render(); },
+  coach: () => go('coach'), bar(v) { bar = +v; render(); }, cmin(v) { store.coach.min = JSON.parse(v); render(); },
+  sample() { const c = store.coach; if (c.demo) { c.sessions = c.sessions.filter(r => !r.demo); if (c.run?.demo) c.run = null; } c.demo = !c.demo; bar = null; render(); app.querySelector('.page').scrollTop = 0; },
+  train() { const c = store.coach; c.run ??= { id: Date.now(), demo: c.demo, drills: todayPlan(coachData()), ev: [] }; go('train'); callTarget(); },
+  trained() { const c = store.coach; c.sessions.push(c.run); c.run = null; bar = null; go('coach'); toast(t('saved')); },
+  droprun: () => ask(t('cDrop'), t('cDropT'), t('del'), () => { store.coach.run = null; render(); }),
+  miss: () => dartIn({ ...MISS }), next, undo() {
+    if (store.view === 'train') { const e = store.coach.run.ev; while (e.length && e.pop() === 'next'); hush(); return render(); }
+    const g = store.game; edit = null; hush(); g.ev = undo(g.cfg, g.ev); render(); },
   edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
   rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
   mode(v) { store.setup.mode = v; go('home', 'setup'); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
@@ -520,7 +622,7 @@ const ACT = {
     else startGame(store.setup);
   },
   who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
-  delhist: () => ask(t('delH'), t('delHT', store.history.length), t('del'), () => { store.history = []; if (store.game?.id) store.game = null; render(); }),
+  delhist: () => ask(t('delH'), t('delHT', nHist()), t('del'), () => { store.history = []; store.coach.sessions = []; store.coach.run = null; if (store.game?.id) store.game = null; render(); }),
   reset: () => ask(t('delA'), t('delAT'), t('del'), () => { const lang = store.set.lang; store = defaults(); store.set.lang = lang; store.game = null; who = null; go('home'); }),
   delperson(v) { const p = store.people[v]; ask(t('delP', esc(p.name)), t('delPT'), t('del'), () => { store.people.splice(v, 1); store.setup.players = store.setup.players.filter(q => q.bot || q.name !== p.name); go('profile', 'people'); }); },
 };
@@ -544,11 +646,12 @@ app.addEventListener('input', e => { const k = e.target.dataset?.r; if (!k) retu
 app.addEventListener('change', e => { if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
 
 // Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
+if (store.game) try { own = costs(coachData(false).an); } catch {}
 let press = null;
 app.addEventListener('mousedown', e => { if (e.target.closest('#board')) e.preventDefault(); }); // kein Fokusrahmen beim Tippen
 // Jede Berührung beendet die Animation sofort, niemand muss warten
 addEventListener('pointerdown', () => fx.querySelectorAll('.cele').forEach(e => e.remove()), true);
-const canThrow = () => edit !== null || (S?.phase === 'throw' && !S.players[S.cur].bot);
+const canThrow = () => store.view === 'train' ? T?.phase === 'throw' : store.view === 'game' && (edit !== null || (S?.phase === 'throw' && !S.players[S.cur].bot));
 function show(x, e) {
   const svg = document.getElementById('board'), lp = document.getElementById('loupe'); if (!svg) return;
   svg.querySelector('.hot').innerHTML = x ? outline(geo(), x) : '';

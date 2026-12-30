@@ -4,7 +4,7 @@ Ausgangslage laut Store-Einträgen: DartCounter hat bereits einen Caller, Online
 
 ## Die drei stärksten Hebel
 1. **Arena-Erlebnis.** Klangkulisse, die auf das Spiel reagiert: Raunen beim Bust, Spannung vor dem 9-Darter, Jubel passend zur Leistung, Caller mit Kampfnamen. Grundlage steckt im Prototyp. Nächster Schritt: eigene Aufnahmen mit Sprecher und Publikum, Walk-on-Musik pro Spieler.
-2. **Coach statt Zahlenfriedhof.** Aus der Trefferkarte entsteht ein täglicher 10-Minuten-Plan für die schwächsten Doubles; Checkout-Wege richten sich nach der eigenen Trefferquote. Guter Abo-Grund, weil der Nutzen mitwächst.
+2. **Coach statt Zahlenfriedhof.** Aus der Trefferkarte entsteht ein täglicher 10-Minuten-Plan für die schwächsten Doubles; Checkout-Wege richten sich nach der eigenen Trefferquote. Guter Abo-Grund, weil der Nutzen mitwächst. **Im Prototyp umgesetzt** (`prototype/coach.js`): Standortbestimmung, Tagesplan, Fehlwurf-Tendenz, Fortschritt, persönliche Checkouts. Offen: Erinnerung per Push, Prüfung der Trainingswirkung mit echten Spielern.
 3. **Kneipen- und Vereinsmodus.** Mitspielen per QR-Code ohne Konto, Spielstand auf dem Fernseher, Turnierbaum für den Abend, Vereinsliga. Bringt neue Nutzer von selbst und erlaubt Lizenzen für Kneipen.
 
 ## Weitere Ideen

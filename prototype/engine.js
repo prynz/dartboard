@@ -23,20 +23,22 @@ const setupCost = d => d.n === 25 ? (d.m === 1 ? 4 : 6)
 const lastCost = d => isDouble(d) ? DBL[d.n] ?? 3.6 : setupCost(d);
 const routes = new Map();
 
-/** Günstigster Weg auf 0 mit höchstens `darts` Darts, sonst null. `fav`: bevorzugtes Double (0 = keins). */
+/** Günstigster Weg auf 0 mit höchstens `darts` Darts, sonst null. `fav`: bevorzugtes Double (0 = keins)
+ *  oder eigene Kosten je Double als {16: 2.1, ...} (niedriger = lieber). */
 export function checkout(rem, darts = 3, out = 'double', fav = 0) {
   const best = search(rem, darts, out, fav);
   return best && best.path;
 }
+const closing = (d, fav) => !isDouble(d) ? lastCost(d) : typeof fav === 'object' ? fav[d.n] ?? lastCost(d) : d.n === fav ? 0 : lastCost(d);
 function search(rem, darts, out, fav) {
   if (darts < 1 || rem < 1 || rem > darts * 60) return null;
-  const key = rem + '|' + darts + '|' + out + '|' + fav;
+  const key = rem + '|' + darts + '|' + out + '|' + (typeof fav === 'object' ? JSON.stringify(fav) : fav);
   if (routes.has(key)) return routes.get(key);
   let best = null;
   for (const d of ALL) {
     const left = rem - points(d);
     let c = null;
-    if (left === 0 && canFinish(d, out)) c = { cost: (isDouble(d) && d.n === fav ? 0 : lastCost(d)) + 2.5, path: [d] };
+    if (left === 0 && canFinish(d, out)) c = { cost: closing(d, fav) + 2.5, path: [d] };
     else if (left > 0) {
       const r = search(left, darts - 1, out, fav);
       if (r) c = { cost: r.cost + setupCost(d) + 2.5, path: [d, ...r.path] };

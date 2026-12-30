@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wurflinie Dartzähler</title>
-<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Mit Profil, sechs App-Designs, sechs Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
+<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Ein Coach erstellt aus den Trefferquoten einen täglichen Trainingsplan. Mit Profil, sechs App-Designs, sechs Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
 <style>
@@ -56,7 +56,7 @@ button.row:active:not(:disabled){transform:none;background:var(--up2)}
 .btn.go{background:var(--go);color:var(--goi)}.btn.go:disabled{background:var(--up);color:var(--dim);opacity:1}.btn.line{background:none;border:2px solid var(--line)}
 .btn.w{width:100%}
 .foot{padding:10px 16px 14px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);padding:6px 10px 8px;background:var(--up)}
+nav{display:grid;grid-template-columns:repeat(4,1fr);padding:6px 10px 8px;background:var(--up)}
 nav button{min-height:52px;font-size:14px;font-weight:600;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:2px}
 nav .i{box-sizing:content-box;padding:3px 18px;border-radius:15px;transition:background .25s}
 nav [aria-current=page]{color:var(--ink)}nav [aria-current=page] .i{background:var(--acc);color:var(--on)}
@@ -75,8 +75,8 @@ details>.in{padding:0 16px 14px;animation:fade .3s}details>.rows{animation:fade 
 
 /* Spiel */
 .top{display:flex;align-items:center;gap:2px;padding:4px 12px 4px 4px;min-height:52px}
-.top>div{flex:1}.top b{display:block;line-height:1.15}.top small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top .sw{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:600;font-size:15px;margin-left:6px}
+.top>div{flex:1}.top b,.top small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top b{line-height:1.25}.top .sw{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:600;font-size:15px;margin-left:6px}
 .cards{display:flex;gap:6px;padding:0 10px;overflow-x:auto;scrollbar-width:none;flex:none}
 .card{flex:1 0 96px;background:var(--up);border-radius:18px;padding:8px 12px 9px;color:var(--dim);transition:flex-grow .35s var(--ease),background .3s,color .3s,opacity .3s}
 .card.cur{flex-grow:1.7;background:var(--c);color:var(--pi)}
@@ -108,6 +108,24 @@ details>.in{padding:0 16px 14px;animation:fade .3s}details>.rows{animation:fade 
 .act{display:grid;grid-template-columns:auto 1fr 1.5fr;gap:8px;padding:6px 10px 12px;flex:none}
 .act.l{grid-template-columns:1.5fr 1fr auto}.act.l>:first-child{order:3}.act.l>:last-child{order:-1}
 
+/* Coach */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px;text-align:center;font-size:14px;color:var(--dim)}
+.week i{display:grid;place-items:center;width:38px;height:38px;margin:4px auto 0;border-radius:50%;background:var(--up);border:2px solid transparent}
+.week .done i{background:var(--good);color:var(--bg)}.week .now{color:var(--ink);font-weight:700}.week .now i{border-color:var(--good)}
+.plan{background:var(--up);border-radius:24px;padding:18px 0 14px;margin-top:22px}.plan>:not(.rows){margin-inline:14px}.plan h2{margin-top:0;font:800 32px/1.05 var(--num)}
+.plan .tile{background:var(--acc);color:var(--on)}
+.plan .btn{width:calc(100% - 28px)}
+.note{display:flex;align-items:center;gap:10px;background:var(--up2);border-radius:16px;padding:6px 6px 6px 14px;margin-top:16px;font-size:15px}.note span{flex:1}.note button{min-height:44px;padding:0 14px;font-weight:700}
+.tip{margin-top:12px;padding:14px 16px;border-radius:18px;background:var(--up)}
+.hb{display:grid;grid-template-columns:44px minmax(0,1fr) 116px;align-items:center;gap:10px;min-height:38px}.hb b{font:800 22px/1 var(--num)}
+.hb div{height:12px}.hb i{display:block;height:100%;min-width:3px;border-radius:0 4px 4px 0;background:var(--acc);transition:width .5s var(--ease)}.hb .few{opacity:.4}
+.hb span{font-size:14px;text-align:right;font-variant-numeric:tabular-nums}.hb small{color:var(--dim)}
+.vb{display:flex;align-items:end;gap:2px;height:130px;border-bottom:1px solid var(--line)}
+.vb button{flex:1;max-width:44px;height:100%;display:grid;align-items:end;justify-items:center}.vb button:active{transform:none!important}
+.vb i{width:min(24px,80%);min-height:3px;border-radius:4px 4px 0 0;background:var(--acc);opacity:.55;transition:height .4s var(--ease),opacity .2s}.vb [aria-pressed=true] i{opacity:1}
+.steps{display:flex;gap:4px;padding:8px 12px 0;flex:none}.steps i{height:6px;border-radius:3px;background:var(--up2);overflow:hidden}.steps u{display:block;height:100%;background:var(--good);transition:width .4s var(--ease)}
+.goalr{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--up2)}.goalr span{flex:1}.goalr b{font:800 26px/1 var(--num)}.goalr .i{color:var(--good)}
+
 /* Statistik, Design, Dialoge */
 .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin-top:20px}
 .kpi b{display:block;font:800 40px/1 var(--num)}.kpi span{font-size:14px;color:var(--dim)}
@@ -126,7 +144,7 @@ table{width:100%;border-collapse:collapse;margin:16px 0 20px;font-variant-numeri
 td,th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--up2)}th{font-size:15px}td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:400}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
-.toast{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--go);color:var(--goi);padding:12px 20px;border-radius:24px;font-weight:600;white-space:nowrap}
+.toast{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--go);color:var(--goi);padding:12px 20px;border-radius:24px;font-weight:600;white-space:nowrap}
 .rip{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px #0008}
 .cele{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center;color:#fff}
 .cele:before{content:"";position:absolute;inset:0;background:radial-gradient(#000c,#0006)}
