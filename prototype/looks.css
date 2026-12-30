@@ -46,6 +46,17 @@
 .hero .l1{font:400 100px/1.12 var(--num);margin-top:2px}.hero .l2{font:900 40px/.8 "Archivo","Figtree",sans-serif;font-stretch:125%;letter-spacing:-.03em}
 .hero .board{position:absolute;z-index:-1;width:104%;max-width:none;left:-2%;top:max(46%,164px);overflow:visible}
 .hero .board{z-index:1}
+/* Auftritt: Schrift steigt auf, drei Darts fliegen entlang ihrer Achse ein (Spitze = Nullpunkt), stecken und federn nach */
+.hero .l1,.hero .l2{animation:hUp .45s cubic-bezier(.2,.8,.3,1) backwards}.hero .l2{animation-delay:.07s}
+.hero .board{animation:hBoard .5s cubic-bezier(.2,.8,.3,1) backwards,hHit .16s .68s,hHit .16s .98s,hHit .16s 1.28s}
+.hero .dt{animation:hFly .2s calc(.5s + var(--i)*.3s) cubic-bezier(.3,0,.8,.6) backwards,hSway .6s calc(.7s + var(--i)*.3s) ease-out}
+.hero .glass i .i{animation:hGo 4s 2.2s 3}
+@keyframes hUp{from{opacity:0;transform:translateY(26px)}}
+@keyframes hBoard{from{transform:translateY(60px)}}
+@keyframes hHit{40%{transform:translateY(3px)}}
+@keyframes hFly{from{transform:translateY(-1000px)}}
+@keyframes hSway{0%{transform:rotate(0)}15%{transform:rotate(5deg)}35%{transform:rotate(-3.5deg)}55%{transform:rotate(2deg)}77%{transform:rotate(-.8deg)}}
+@keyframes hGo{0%,24%,100%{transform:none}8%{transform:translateX(5px)}16%{transform:translateX(-1px)}}
 .glass{position:absolute;z-index:2;left:12px;right:12px;bottom:12px;min-height:54px;border-radius:27px;padding:4px 5px 4px 20px;display:flex;align-items:center;gap:10px;background:#18211de6;color:#fff;font-weight:600;font-size:16px;text-align:left}
 .glass span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.glass i{width:44px;height:44px;border-radius:50%;background:#8fca7c;color:var(--k);display:grid;place-items:center;flex:none}
 .cs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:14px -16px 0;padding:0 16px}
