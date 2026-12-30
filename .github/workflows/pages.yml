@@ -1,9 +1,9 @@
-# Testet die App und stellt nur den Ordner prototype als Webseite bereit (ohne Archiv und Tests).
+# Testet die App und stellt sie mit der Kommentarfunktion (website) als Webseite bereit, ohne Archiv und Tests.
 name: Webseite
 on:
   push:
     branches: [claude/gallant-wozniak-64khr7]
-    paths: [prototype/**, .github/workflows/pages.yml]
+    paths: [prototype/**, website/**, tools/site.sh, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,13 +22,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: node --test
-        working-directory: prototype
+      - run: node --test 'prototype/**/*.test.js' 'website/*.test.js'
       - name: Dateien zusammenstellen
-        run: |
-          mkdir site
-          cp -r prototype/. site/
-          rm -r site/archiv site/package.json site/*.test.js
+        run: sh tools/site.sh site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

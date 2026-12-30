@@ -687,6 +687,12 @@ function drawTv() { const x = document.createElement('template'); x.innerHTML = 
 addEventListener('tv', drawTv);
 addEventListener('storage', e => { if (!tvTab() || e.key !== KEY || !e.newValue) return; try { load(JSON.parse(e.newValue)); render(); } catch {} });
 const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; if (view === 'game') own = costs(coachData(false).an); render(); };
+/** Für die Kommentare auf der Webseite (website/notes.js): aktuelle Ansicht nennen und wieder öffnen. */
+export const screenState = () => ({ look: store.look, view: store.view, sub: store.sub || '', mode: store.setup.mode });
+export function showScreen(s) {
+  if (NAMES[s.mode]) store.setup.mode = s.mode;
+  setLook(s.look); go(['home', 'game', 'train', 'coach', 'stats', 'profile'].includes(s.view) ? s.view : 'home', Object.hasOwn(SUBS, s.sub) ? s.sub : null);
+}
 /** Neues Spiel starten; vorher fragen, falls ein anderes läuft. */
 function launch(cfg) {
   const g = store.game;
