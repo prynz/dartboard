@@ -44,10 +44,10 @@ const headAt = (n, p) => n.kind === 'box' ? [Math.min(p[0], p[2]), Math.min(p[1]
 
 function shape(kind, p) {
   if (kind === 'pin') return '';
-  if (kind === 'box') { const [a, b, c, d] = p, r = `x="${Math.min(a, c)}" y="${Math.min(b, d)}" width="${Math.abs(c - a)}" height="${Math.abs(d - b)}" rx="10"`; return `<rect class="ha" ${r}/><rect class="ln fi" ${r}/>`; }
-  if (kind === 'mark') { const d = 'M' + p.reduce((s, v, i) => s + (i ? i % 2 ? ' ' : 'L' : '') + v.toFixed(1), ''); return `<path class="hl" d="${d}"/>`; }
+  if (kind === 'box') { const [a, b, c, d] = p, r = `x="${Math.min(a, c)}" y="${Math.min(b, d)}" width="${Math.abs(c - a)}" height="${Math.abs(d - b)}" rx="10"`; return `<rect class="nha" ${r}/><rect class="nln nfi" ${r}/>`; }
+  if (kind === 'mark') { const d = 'M' + p.reduce((s, v, i) => s + (i ? i % 2 ? ' ' : 'L' : '') + v.toFixed(1), ''); return `<path class="nhl" d="${d}"/>`; }
   const [x, y, X, Y] = p, w = Math.atan2(Y - y, X - x), q = a => `${(X - 17 * Math.cos(w + a)).toFixed(1)} ${(Y - 17 * Math.sin(w + a)).toFixed(1)}`, d = `M${x} ${y}L${X} ${Y}M${q(.55)}L${X} ${Y}L${q(-.55)}`;
-  return `<path class="ha" d="${d}"/><path class="ln" d="${d}"/>`;
+  return `<path class="nha" d="${d}"/><path class="nln" d="${d}"/>`;
 }
 const here = () => { const k = key(); return db.notes.filter(n => n.key === k); };
 let last = '';
@@ -142,6 +142,8 @@ svg.addEventListener('pointerdown', e => {
   if (!on || tool === 'hand' || panel || e.button) return; e.preventDefault(); svg.setPointerCapture(e.pointerId);
   draw = { id: e.pointerId, kind: tool, p: local(e) }; if (tool !== 'pin') draw.p = [...draw.p, ...draw.p]; paint();
 });
+// Sonst schickt das Handy nach dem Tippen noch einen Klick hinterher, der die App darunter trifft
+for (const k of ['touchstart', 'touchend']) svg.addEventListener(k, e => e.preventDefault(), { passive: false });
 svg.addEventListener('pointermove', e => {
   if (draw?.id !== e.pointerId) return; const [x, y] = local(e), p = draw.p;
   if (draw.kind === 'mark') p.push(x, y); else draw.p = draw.kind === 'pin' ? [x, y] : [p[0], p[1], x, y]; paint();
