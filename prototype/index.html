@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Wurflinie Dartzähler</title>
+<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App in dunklem Pflaumenton. Man tippt Würfe auf eine große Dartscheibe, die in Doppel- und Triple-Feldern direkt die fertigen Punktwerte zeigt, und spielt 501, Cricket, Shanghai, Rund um die Uhr oder Bob's 27 gegen Freunde oder Bots. Mit Finish-Vorschlägen, Rückgängig, Verlauf und Statistik. Auch: Darts Scorer, Dart Counter, Dartscheibe.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b1220;--up:#2a1d31;--up2:#3a2943;--line:#4d3a57;--ink:#fbf3ea;--dim:#c0adc6;--bone:#f4e8d8;--plum:#35243e;--coral:#ff6a57;--teal:#35c4b3;--on:#1b1220;
+--num:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+#app{height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
+.page{flex:1;overflow-y:auto;padding:20px 16px 28px}
+.page h1{font:800 44px/1 var(--num)}
+.page h2{font-size:18px;margin:30px 0 10px}
+.dim{color:var(--dim)}small,.sm{font-size:14px}
+
+/* Spielansicht */
+.top{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;min-height:48px}
+.top>div{flex:1}.top b{display:block;line-height:1.15}.top small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;flex:none}
+.ico svg,.btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sw{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:600;font-size:15px}
+.sw i{width:46px;height:28px;border-radius:14px;background:var(--up2);position:relative;transition:background .15s;flex:none}
+.sw i:after{content:"";position:absolute;inset:4px auto 4px 4px;width:20px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.sw[aria-checked=true] i{background:var(--teal)}.sw[aria-checked=true] i:after{transform:translateX(18px);background:var(--on)}
+.cards{display:flex;gap:6px;padding:0 10px;overflow-x:auto;scrollbar-width:none;flex:none}
+.card{flex:1 0 96px;background:var(--up);border-radius:16px;padding:8px 12px 9px;color:var(--dim);transition:flex-grow .2s}
+.card.cur{flex-grow:1.7;background:var(--c);color:var(--on)}
+.card .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.card .nm span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card strong{display:block;font:800 clamp(38px,8.4vh,68px)/.95 var(--num);color:var(--ink);font-variant-numeric:tabular-nums}
+.card.cur strong{color:var(--on)}.card.gone{opacity:.5}
+.card .sub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crick{margin:6px 10px 0;display:grid;gap:2px 0;grid-template-columns:minmax(56px,1fr) repeat(7,minmax(30px,1fr));align-items:center;text-align:center;font-weight:700;flex:none}
+.crick span{height:26px;display:grid;place-items:center}
+.crick .h{color:var(--dim);font-size:15px;height:22px}.crick .who{justify-content:start;overflow:hidden;font-size:14px;font-weight:600;white-space:nowrap}
+.crick em{font-style:normal;max-width:100%;overflow:hidden;text-overflow:ellipsis}.crick svg{width:22px;height:22px;fill:none;stroke:var(--c);stroke-width:2.6;stroke-linecap:round}
+.crick .dead{opacity:.35}
+.visit{display:grid;grid-template-columns:repeat(3,1fr) 1.1fr;gap:6px;padding:8px 10px 0;flex:none}
+.slot{height:52px;border-radius:12px;background:var(--up);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;border:2px solid transparent}
+.slot b{font:800 25px/1 var(--num)}.slot small{font-size:13px;color:var(--dim)}
+.slot.set{background:var(--up2)}.slot.now{border-color:var(--c)}.slot.edit{border-color:var(--coral);background:var(--coral);color:var(--on)}.slot.edit small{color:inherit}
+.slot.ghost b{color:var(--dim)}
+.slot.sum{background:none}.slot.sum b{font-size:36px}
+.msg{min-height:24px;padding:4px 14px 0;font-size:15px;font-weight:600;text-align:center;flex:none}
+.msg.bad{color:var(--coral)}.msg.good{color:var(--teal)}
+.bwrap{flex:1;min-height:200px;position:relative;margin:2px 4px;container-type:size;display:grid;place-items:center}
+.bwrap svg.board{width:min(100cqw,100cqh);height:min(100cqw,100cqh);touch-action:none;user-select:none;-webkit-user-select:none;display:block;cursor:pointer}
+.board text{font:800 40px var(--num);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.board .seg{stroke:var(--bg);stroke-width:3}
+.board .off{opacity:.24}.board .hot{fill:#fff}
+.board .aim{fill:none;stroke:#fff;stroke-width:8;stroke-linejoin:round;pointer-events:none}
+.board.lock{opacity:.5}
+#loupe{position:absolute;z-index:3;pointer-events:none;background:#fff;color:#1b1220;border-radius:16px;padding:6px 16px 7px;text-align:center;transform:translate(-50%,-100%);font:800 40px/1 var(--num);box-shadow:0 8px 24px #0009}
+#loupe small{display:block;font:600 14px/1.2 "Sofia Sans",sans-serif}
+.act{display:grid;grid-template-columns:auto 1fr 1.5fr;gap:8px;padding:6px 10px 12px;flex:none}
+.btn{min-height:54px;border-radius:16px;background:var(--up2);font-weight:700;font-size:17px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.btn.go{background:var(--bone);color:var(--on)}.btn.go:disabled{background:var(--up);color:var(--dim);opacity:1}.btn.line{background:none;border:2px solid var(--line)}
+
+/* Einrichtung */
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:18px}
+.modes button{background:var(--up);border-radius:18px;padding:14px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.modes button:first-child{grid-column:1/-1}
+.modes b{font:800 32px/1 var(--num)}.modes small{color:var(--dim)}
+.modes [aria-pressed=true]{background:var(--coral);color:var(--on)}.modes [aria-pressed=true] small{color:inherit}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;flex-wrap:wrap}
+.seg-c{display:flex;background:var(--up);border-radius:14px;padding:4px}
+.seg-c button{min-height:44px;min-width:44px;padding:0 13px;border-radius:11px;font-weight:600;font-size:15px}
+.seg-c [aria-pressed=true]{background:var(--bone);color:var(--on)}
+details{background:var(--up);border-radius:16px;padding:0 16px;margin-top:12px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details ul{margin:0;padding:0 0 16px 18px}details li{margin-top:5px}
+.pl{display:flex;align-items:center;gap:10px;background:var(--up);border-radius:14px;padding:4px 4px 4px 14px;margin-bottom:6px;min-height:54px}
+.pl i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}.pl b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;height:50px;border-radius:14px;border:2px solid var(--line);background:none;padding:0 14px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);font-size:15px;font-weight:600}
+.chips [aria-pressed=true]{background:var(--bone);color:var(--on);border-color:var(--bone)}
+.resume{width:100%;margin-top:16px;padding:14px 16px;border-radius:18px;background:var(--teal);color:var(--on);display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px}
+.foot{padding:10px 16px 12px}.foot .btn{width:100%}
+nav{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+nav button{min-height:54px;font-weight:600;color:var(--dim)}nav [aria-current=page]{color:var(--ink);box-shadow:inset 0 3px var(--coral)}
+
+/* Statistik + Ergebnis */
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin-top:20px}
+.kpi b{display:block;font:800 40px/1 var(--num)}.kpi span{font-size:14px;color:var(--dim)}
+.heat{max-width:380px;margin:auto;display:block;width:100%}
+.hist{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sheet{position:fixed;inset:0;background:#0d0710d9;display:grid;align-items:end;justify-items:center;z-index:9}
+.sheet>div{background:var(--up);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:26px 26px 0 0;padding:24px 18px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{font:800 46px/1 var(--num)}
+table{width:100%;border-collapse:collapse;margin:16px 0 20px;font-variant-numeric:tabular-nums}
+td,th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}th{font-size:15px}td:first-child,th:first-child{text-align:left;color:var(--dim);font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-height:640px){.slot{height:44px}.card .sub{display:none}.act .btn{min-height:46px}.msg{min-height:20px;padding-top:2px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import { ORDER, CRICKET, MISS, BOTS, points, label, replay, apply, undo, correct, suggest, checkout, botThrow } from './engine.js';
+
+/* ---------- Daten ---------- */
+const COLORS = ['#ffb454', '#8fc7ff', '#f59ad0', '#b8e06c', '#c9a7ff', '#ff9d8a', '#7fe0d2', '#e6d38a'];
+const BOT_AVG = [10, 17, 27, 42, 68];
+const MODES = {
+  x01: { name: 'X01', sub: '301, 501, 701: exakt auf null', rules: ['Jeder Dart wird vom Restwert abgezogen, drei Darts pro Aufnahme.', 'Double Out: Der letzte Dart muss ein Doppel sein, das innere Bull (50) zählt als Doppel. Master Out erlaubt auch Triple.', 'Überworfen: Rest unter 0, Rest 1 (bei Double/Master Out) oder 0 ohne gültiges Finish. Der Stand vom Aufnahmebeginn gilt wieder, die restlichen Darts verfallen.', 'Double In: Punkte zählen erst ab dem ersten Doppel, dieses zählt mit.', 'Der Anwurf wechselt mit jedem Leg und jedem Satz.'] },
+  cricket: { name: 'Cricket', sub: '15 bis 20 und Bull schließen', rules: ['Eine Zahl ist nach drei Treffern zu. Doppel zählt 2, Triple 3; äußeres Bull 1, inneres Bull 2 Treffer.', 'Weitere Treffer bringen Punkte, solange mindestens ein Gegner die Zahl noch offen hat.', 'Es gewinnt, wer alles geschlossen und mindestens so viele Punkte hat wie jeder Gegner.', 'Cut Throat: Punkte bekommen die Gegner mit offener Zahl, wenige Punkte gewinnen.'] },
+  clock: { name: 'Rund um die Uhr', sub: 'Von 1 bis 20, dann Bull', rules: ['Die Zahlen werden der Reihe nach getroffen, jeder Treffer rückt eine Zahl weiter.', 'Nach der 20 folgt das Bull. Wer es zuerst trifft, gewinnt das Leg.', 'Nur Doppel: Es zählt allein der Doppelring, am Ende das innere Bull.'] },
+  shanghai: { name: 'Shanghai', sub: 'Jede Runde eine neue Zahl', rules: ['In Runde 1 zählt nur die 1, in Runde 2 nur die 2 und so weiter.', 'Single, Doppel und Triple der Zahl in einer Aufnahme ist ein Shanghai und gewinnt sofort.', 'Sonst gewinnt nach der letzten Runde die höchste Punktzahl.'] },
+  bobs: { name: "Bob's 27", sub: 'Doppel-Training mit Abzug', rules: ['Start mit 27 Punkten. Drei Darts auf Doppel 1, dann Doppel 2 bis 20, zuletzt inneres Bull.', 'Jeder Treffer addiert den Wert des Doppels. Ohne Treffer wird er einmal abgezogen.', 'Wer unter 1 Punkt fällt, scheidet aus.'] },
+};
+const KEY = 'wurflinie-v1';
+const demoCfg = { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] };
+const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : t[0] === 'D' ? { n: +t.slice(1), m: 2 } : +t ? { n: +t, m: 1 } : MISS;
+const demoEv = 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t));
+let store = {
+  values: true, auto: false, setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
+  names: ['Mia', 'Jonas'], game: { cfg: demoCfg, ev: demoEv }, history: [], view: 'game',
+};
+const load = o => { if (o && o.setup) store = { ...store, ...o }; };
+try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
+load(window.claude?.hot?.data);
+try { window.claude?.hot?.snapshot(() => store); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const de = (x, k = 1) => Number.isFinite(x) ? x.toFixed(k).replace('.', ',') : '–';
+const ICON = { back: 'M15 5l-7 7 7 7', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6' };
+ICON.undo = 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8';
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+
+/* ---------- Dartscheibe ---------- */
+// Zwei Geometrien: Werte-Ansicht mit breiten Ringen bis an den Rand, klassische Ansicht mit Zahlenkranz.
+const GEO = {
+  values: { b: 50, o: 108, t0: 214, t1: 302, d0: 412, d1: 497 },
+  classic: { b: 32, o: 74, t0: 232, t1: 288, d0: 378, d1: 432 },
+};
+const geo = () => store.values ? GEO.values : GEO.classic;
+const at = (r, a) => [(500 + r * Math.sin(a)).toFixed(1), (500 - r * Math.cos(a)).toFixed(1)];
+const ring = (i, r0, r1) => {
+  const a = (i - .5) * Math.PI / 10, b = (i + .5) * Math.PI / 10;
+  return `M${at(r0, a)}L${at(r1, a)}A${r1} ${r1} 0 0 1 ${at(r1, b)}L${at(r0, b)}A${r0} ${r0} 0 0 0 ${at(r0, a)}Z`;
+};
+const circ = r => `M${500 - r} 500a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+function segPath(g, dart) {
+  if (dart.n === 25) return dart.m === 2 ? circ(g.b) : circ(g.o) + circ(g.b);
+  const i = ORDER.indexOf(dart.n);
+  return dart.m === 3 ? ring(i, g.t0, g.t1) : dart.m === 2 ? ring(i, g.d0, g.d1) : ring(i, g.o, g.t0) + ring(i, g.t1, g.d0);
+}
+function boardSVG({ g, values, aim, active, fill, cls = 'board', attrs = '' }) {
+  let segs = '', txt = '';
+  const put = (dart, color, ink, spots) => {
+    const l = label(dart), off = active && !active(dart) ? ' off' : '';
+    segs += `<path class="seg${off}" data-l="${l}" fill="${fill ? fill(dart) : color}" fill-rule="evenodd" d="${segPath(g, dart)}"/>`;
+    if (values) for (const [r, a, size, op] of spots) { const [x, y] = at(r, a); txt += `<text class="${off}" x="${x}" y="${y}" fill="${ink}" style="font-size:${size}px" ${op ? `opacity="${op}"` : ''}>${points(dart)}</text>`; }
+  };
+  ORDER.forEach((n, i) => {
+    const a = i * Math.PI / 10, dark = i % 2 === 0;
+    put({ n, m: 1 }, dark ? 'var(--plum)' : 'var(--bone)', dark ? 'var(--bone)' : '#1b1220', [[(g.t1 + g.d0) / 2, a, 62], [(g.o + g.t0) / 2 + 20, a, 36, .8]]);
+    for (const [m, r, size] of [[3, (g.t0 + g.t1) / 2, 48], [2, (g.d0 + g.d1) / 2, 60]])
+      put({ n, m }, dark ? 'var(--coral)' : 'var(--teal)', '#1b1220', [[r, a, size]]);
+    if (!values) { const [x, y] = at(466, a); txt += `<text x="${x}" y="${y}" fill="var(--ink)" style="font-size:56px">${n}</text>`; }
+  });
+  put({ n: 25, m: 1 }, 'var(--teal)', '#1b1220', [[(g.b + g.o) / 2, 0, 40]]);
+  put({ n: 25, m: 2 }, 'var(--coral)', '#1b1220', [[0, 0, 50]]);
+  return `<svg class="${cls}" viewBox="0 0 1000 1000" ${attrs}><circle cx="500" cy="500" r="499" fill="${values ? 'none' : 'var(--up)'}"/>${segs}${txt}${aim ? `<path class="aim" fill-rule="evenodd" d="${segPath(g, aim)}"/>` : ''}</svg>`;
+}
+function hitTest(svg, e) {
+  const b = svg.getBoundingClientRect(), k = 1000 / b.width, g = geo();
+  const x = (e.clientX - b.left) * k - 500, y = 500 - (e.clientY - b.top) * k, r = Math.hypot(x, y);
+  if (r > g.d1 + (store.values ? 25 : 60)) return null; // knapp daneben getippt gilt noch als Doppel
+  if (r <= g.b) return { n: 25, m: 2 };
+  if (r <= g.o) return { n: 25, m: 1 };
+  const n = ORDER[Math.round(Math.atan2(x, y) / Math.PI * 10 + 20) % 20];
+  return { n, m: r >= g.d0 ? 2 : r >= g.t0 && r <= g.t1 ? 3 : 1 };
+}
+const spoken = x => !x.n ? 'Fehlwurf' : x.n === 25 ? (x.m === 2 ? 'Bull' : 'Äußeres Bull') : ['', 'Single', 'Doppel', 'Triple'][x.m] + ' ' + x.n;
+
+/* ---------- Spielansicht ---------- */
+let S = null, edit = null, sheet = true, timer = 0, cursor = null;
+const color = i => COLORS[i % COLORS.length];
+const title = c => c.mode === 'x01' ? c.start : c.mode === 'cricket' && c.cut ? 'Cut Throat' : MODES[c.mode].name;
+function dartIn(x) {
+  const g = store.game;
+  if (edit !== null) { g.ev = correct(g.cfg, g.ev, edit, x); edit = null; }
+  else if (S.phase === 'throw') g.ev.push(x);
+  else return;
+  try { navigator.vibrate?.(12); } catch {}
+  sheet = true; render();
+}
+function next() { edit = null; store.game.ev.push('next'); render(); }
+function archive() {
+  // Fertiges Spiel genau einmal in den Verlauf; nach Rückgängig wieder heraus
+  const g = store.game;
+  if (S.phase === 'over' && !g.id) { g.id = Date.now(); store.history.unshift({ id: g.id, cfg: g.cfg, ev: g.ev.slice() }); store.history.length = Math.min(store.history.length, 60); }
+  else if (S.phase !== 'over' && g.id) { store.history = store.history.filter(h => h.id !== g.id); delete g.id; }
+}
+function schedule() {
+  clearTimeout(timer);
+  if (store.view !== 'game' || edit !== null) return;
+  const bot = S.players[S.cur].bot;
+  if (S.phase === 'throw' && bot) timer = setTimeout(() => { store.game.ev.push(botThrow(S)); render(); }, 750);
+  else if (S.phase === 'next' && (bot || store.auto)) timer = setTimeout(next, 1700);
+}
+const roundInfo = () => {
+  const c = S.cfg, p = S.players[S.cur], parts = [];
+  if (c.mode === 'shanghai' || c.mode === 'bobs') parts.push(`Runde ${Math.min(p.visits + (S.phase === 'throw' ? 1 : 0), c.mode === 'bobs' ? 21 : c.rounds)} von ${c.mode === 'bobs' ? 21 : c.rounds}`);
+  else { if (c.sets > 1) parts.push('Satz ' + (S.set + 1)); parts.push(c.legs > 1 || c.sets > 1 ? `Leg ${S.leg + (S.phase === 'throw' || S.phase === 'next' ? 1 : 0) || 1}, bis ${c.legs}` : 'Ein Leg'); }
+  if (c.mode === 'x01') parts.push({ double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out]);
+  return (c.demo ? 'Beispiel · ' : '') + parts.join(' · ');
+};
+const avg = p => p.st.pts / p.st.darts * 3;
+const tgt = n => n === 25 ? 'Bull' : n;
+function cardSub(p) {
+  const c = S.cfg, won = c.sets > 1 ? `${p.sets} S ${p.legs} L` : c.legs > 1 ? `${p.legs} Legs` : '';
+  const main = c.mode === 'x01' ? (p.in ? 'Ø ' + de(avg(p)) : 'Doppel zum Start') : c.mode === 'cricket' ? 'MPR ' + de(p.st.marks / p.st.darts * 3, 2) : p.out ? 'ausgeschieden' : c.mode === 'clock' ? 'als Nächstes' : 'Ziel ' + (c.mode === 'bobs' && p.target < 25 ? 'D' : '') + tgt(p.target);
+  return [main, won].filter(Boolean).join(' · ');
+}
+const mark = k => k ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5${k > 1 ? 'M5 5l14 14' : ''}"/>${k > 2 ? '<circle cx="12" cy="12" r="10"/>' : ''}</svg>` : '';
+function cricketTable() {
+  return `<div class="crick"><span class="h"></span>${CRICKET.map(n => `<span class="h">${tgt(n)}</span>`).join('')}${S.players.map((p, i) =>
+    `<span class="who"><em>${esc(p.name)}</em></span>${CRICKET.map(n => `<span role="img" aria-label="${p.marks[n]} Treffer" style="--c:${color(i)}" class="${S.players.every(q => q.marks[n] > 2) ? 'dead' : ''}">${mark(p.marks[n])}</span>`).join('')}`).join('')}</div>`;
+}
+function message() {
+  const p = S.players[S.cur], v = S.visit, l = 3 - v.darts.length;
+  if (edit !== null) return ['bad', `Dart ${edit + 1} korrigieren: neues Feld antippen`];
+  if (S.event === 'bust') return ['bad', `Überworfen, zurück auf ${p.score}`];
+  if (S.event === 'out') return ['bad', `${esc(p.name)} scheidet aus`];
+  if (S.event === 'set') return ['good', `Satz für ${esc(p.name)}!`];
+  if (S.event === 'leg') return ['good', `Leg für ${esc(p.name)}!`];
+  if (S.phase === 'next') return ['', S.cfg.mode === 'x01' && v.score === 180 ? '180! Darts ziehen' : 'Darts ziehen'];
+  if (S.phase === 'throw') {
+    if (p.bot) return ['', `${esc(p.name)} wirft`];
+    const s = suggest(S);
+    if (S.cfg.mode === 'x01' && s.length) return ['good', 'Finish: ' + s.map(label).join(', ')];
+    if (S.cfg.mode === 'x01' && !p.in) return ['', 'Ein Doppel eröffnet das Leg'];
+  }
+  return ['', `Noch ${l} ${l > 1 ? 'Darts' : 'Dart'}`];
+}
+function gameView() {
+  const p = S.players[S.cur], v = S.visit, c = S.cfg, sug = p.bot ? [] : suggest(S), n = v.darts.length;
+  const [mc, mt] = message();
+  const human = !p.bot || S.phase !== 'throw';
+  const canThrow = edit !== null || (S.phase === 'throw' && !p.bot);
+  const active = c.mode === 'x01' ? null : c.mode === 'cricket' ? x => CRICKET.includes(x.n) && S.players.some(q => q.marks[x.n] < 3)
+    : c.mode === 'bobs' || c.field === 'double' && c.mode === 'clock' ? x => x.n === p.target && x.m === 2 : x => x.n === p.target;
+  let after = (S.cur + 1) % S.players.length; while (S.players[after].out && after !== S.cur) after = (after + 1) % S.players.length;
+  const nextLabel = S.phase === 'over' ? 'Ergebnis' : S.phase === 'legwon' ? 'Nächstes Leg' : S.players.length > 1 ? 'Weiter: ' + esc(S.players[after].name) : 'Nächste Aufnahme';
+  return `<div class="view" style="--c:${color(S.cur)}">
+  <div class="top"><button class="ico" data-a="home" aria-label="Zur Übersicht">${icon('back')}</button>
+    <div><b>${title(c)}</b><small class="dim">${roundInfo()}</small></div>
+    <button class="sw" role="switch" data-a="values" aria-checked="${store.values}">Werte<i></i></button></div>
+  <div class="cards">${S.players.map((q, i) => `<div class="card${i === S.cur ? ' cur' : ''}${q.out ? ' gone' : ''}" style="--c:${color(i)}"><div class="nm"><span>${esc(q.name)}</span></div><strong>${c.mode === 'clock' ? tgt(q.target) : q.score}</strong><div class="sub">${cardSub(q)}</div></div>`).join('')}</div>
+  ${c.mode === 'cricket' ? cricketTable() : ''}
+  <div class="visit">${[0, 1, 2].map(i => {
+    const x = v.darts[i], g = c.mode === 'x01' && sug[i - n];
+    if (x) return `<button class="slot set${edit === i ? ' edit' : ''}" data-a="edit" data-v="${i}" ${p.bot ? 'disabled style="opacity:1"' : ''} aria-label="Dart ${i + 1}: ${spoken(x)}, korrigieren"><b>${x.n ? label(x) : 'Miss'}</b><small>${points(x)}</small></button>`;
+    return `<div class="slot${i === n && S.phase === 'throw' ? ' now' : ''}${g ? ' ghost' : ''}"><b>${g ? label(g) : ''}</b><small>${g ? 'Vorschlag' : 'Dart ' + (i + 1)}</small></div>`;
+  }).join('')}<div class="slot sum"><b>${v.bust ? 0 : c.mode === 'clock' ? '+' + v.score : v.score}</b><small>${c.mode === 'clock' ? 'Treffer' : 'Aufnahme'}</small></div></div>
+  <div class="msg ${mc}" role="status">${mt}</div>
+  <div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim: !p.bot && edit === null && c.mode === 'x01' ? sug[0] : null, cls: 'board' + (canThrow ? '' : ' lock'), attrs: `id="board" tabindex="0" role="application" aria-label="Dartscheibe. Pfeiltasten wählen ein Feld, Eingabetaste wirft."` })}<div id="loupe" hidden></div></div>
+  <div class="act"><button class="btn" data-a="undo" aria-label="Rückgängig" ${store.game.ev.length ? '' : 'disabled'}>${icon('undo')}</button>
+    <button class="btn" data-a="miss" ${canThrow ? '' : 'disabled'}>Miss 0</button>
+    <button class="btn go" data-a="${S.phase === 'over' ? 'result' : 'next'}" ${S.phase === 'throw' || edit !== null ? 'disabled' : ''}>${S.phase === 'throw' && human ? `Dart ${n + 1} von 3` : S.phase === 'throw' ? 'Bot wirft' : nextLabel}</button></div>
+  </div>${S.phase === 'over' && sheet && edit === null ? resultSheet() : ''}`;
+}
+function rowsFor(s) {
+  const r = [], m = s.cfg.mode, st = f => s.players.map(p => f(p.st, p));
+  if (s.cfg.sets > 1) r.push(['Sätze', st((_, p) => p.sets)]);
+  else if (s.cfg.legs > 1) r.push(['Legs', st((_, p) => p.legs)]);
+  if (m === 'x01') r.push(['Average (3 Darts)', st(t => de(t.pts / t.darts * 3))], ['Erste 9 Darts', st(t => de(t.f9p / t.f9d * 3))], ...(s.cfg.out === 'double' ? [['Checkout', st(t => t.coTry ? `${t.coHit}/${t.coTry}` : '–')]] : []), ['Höchstes Finish', st(t => t.hiFin || '–')], ['Beste Aufnahme', st(t => t.hiVisit)], ['100+ / 140+ / 180', st(t => `${t.s100} / ${t.s140} / ${t.s180}`)]);
+  else if (m === 'cricket') r.push(['Punkte', st((_, p) => p.score)], ['Treffer pro Runde', st(t => de(t.marks / t.darts * 3, 2))]);
+  else r.push([m === 'clock' ? 'Zahlen im letzten Leg' : 'Punkte', st((_, p) => p.score)], ['Trefferquote', st(t => de(t.target / t.darts * 100, 0) + ' %')]);
+  r.push(['Geworfene Darts', st(t => t.darts)]);
+  return r;
+}
+const statTable = s => `<div style="overflow-x:auto"><table><tr><th></th>${s.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${rowsFor(s).map(([k, vs]) => `<tr><td>${k}</td>${vs.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const headline = s => s.draw ? 'Unentschieden' : s.players.length === 1 ? (s.players[0].out ? 'Ausgeschieden' : 'Geschafft!') : esc(s.players[s.winner].name) + (s.visit.shanghai ? ': Shanghai!' : ' gewinnt');
+const resultSheet = () => `<div class="sheet"><div role="dialog" aria-label="Ergebnis"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} Letzter Dart</button><button class="btn go" data-a="rematch">Revanche</button></div><button class="btn" style="width:100%;margin-top:8px" data-a="home">Zur Übersicht</button></div></div>`;
+
+/* ---------- Einrichtung ---------- */
+const seg = (k, opts) => `<div class="seg-c">${opts.map(([v, t]) => `<button data-a="opt" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${store.setup[k] === v}">${t}</button>`).join('')}</div>`;
+const opt = (t, c) => `<div class="opt"><span>${t}</span>${c}</div>`;
+function homeView() {
+  const c = store.setup, m = c.mode, g = store.game, running = g && replay(g.cfg, g.ev).phase !== 'over';
+  const legs = opt('Legs zum Sieg', seg('legs', [1, 2, 3, 5].map(n => [n, n]))) + opt('Sätze zum Sieg', seg('sets', [1, 2, 3].map(n => [n, n])));
+  const o = { x01: opt('Startwert', seg('start', [101, 301, 501, 701].map(n => [n, n]))) + opt('Einstieg', seg('in', [['single', 'Frei'], ['double', 'Double In']])) + opt('Finish', seg('out', [['single', 'Frei'], ['double', 'Double'], ['master', 'Master']])) + legs,
+    cricket: opt('Wertung', seg('cut', [[false, 'Standard'], [true, 'Cut Throat']])) + legs,
+    clock: opt('Treffer', seg('field', [['any', 'Alle Felder'], ['double', 'Nur Doppel']])) + legs,
+    shanghai: opt('Runden', seg('rounds', [7, 10, 20].map(n => [n, n]))), bobs: '' }[m];
+  const free = store.names.filter(n => !c.players.some(p => p.name === n));
+  return `<div class="view"><div class="page"><h1>Neues Spiel</h1>
+  ${running ? `<button class="resume" data-a="resume"><span><b>${title(g.cfg)} fortsetzen</b><br><span class="sm">${g.cfg.players.map(p => esc(p.name)).join(', ')}</span></span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}
+  <div class="modes">${Object.entries(MODES).map(([k, x]) => `<button data-a="mode" data-v="${k}" aria-pressed="${k === m}"><b>${x.name}</b><small>${x.sub}</small></button>`).join('')}</div>
+  <div style="margin-top:14px">${o}</div>
+  <details><summary>Regeln: ${MODES[m].name}</summary><ul>${MODES[m].rules.map(r => `<li>${r}</li>`).join('')}</ul></details>
+  <h2>Spieler in Wurfreihenfolge</h2>
+  ${c.players.map((p, i) => `<div class="pl" style="--c:${color(i)}"><i></i><b>${esc(p.name)}</b>${p.bot ? `<small class="dim">Ø ${BOT_AVG[p.bot - 1]}</small>` : ''}<button class="ico" data-a="up" data-v="${i}" ${i ? '' : 'disabled'} aria-label="${esc(p.name)} nach vorn">${icon('up')}</button><button class="ico" data-a="rm" data-v="${i}" aria-label="${esc(p.name)} entfernen">${icon('x')}</button></div>`).join('') || '<p class="dim">Noch niemand dabei. Füge unten Spieler hinzu.</p>'}
+  ${c.players.length < 8 ? `<form class="add" id="addform"><input id="newname" maxlength="16" placeholder="Name" aria-label="Name des neuen Spielers" autocomplete="off"><button class="btn">Hinzufügen</button></form>
+  ${free.length ? `<div class="chips">${free.map(n => `<button data-a="addname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+  <h2>Gegen einen Bot</h2><p class="dim sm">Ø ist der simulierte 3-Dart-Average bei 501 Double Out.</p>
+  <div class="chips">${BOTS.map(b => `<button data-a="bot" data-v="${b.level}">${b.name} · Ø ${BOT_AVG[b.level - 1]}</button>`).join('')}</div>` : '<p class="dim sm">Maximal acht Spieler.</p>'}
+  <h2>Ablauf</h2><button class="sw" role="switch" data-a="auto" aria-checked="${store.auto}" style="width:100%;justify-content:space-between;font-size:16px;font-weight:400">Nach drei Darts automatisch weiter<i></i></button>
+  </div><div class="foot"><button class="btn go" data-a="start" ${c.players.length ? '' : 'disabled'}>Spiel starten</button></div>${tabs('home')}</div>`;
+}
+const tabs = v => `<nav>${[['home', 'Spielen'], ['stats', 'Statistik']].map(([k, t]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+
+/* ---------- Statistik ---------- */
+let who = null;
+function statsView() {
+  const games = store.history.map(h => ({ id: h.id, s: replay(h.cfg, h.ev) }));
+  const live = store.game && !store.game.id ? replay(store.game.cfg, store.game.ev) : null;
+  const all = live && live.log.length ? [...games, { s: live }] : games;
+  const names = [...new Set(all.flatMap(g => g.s.players.filter(p => !p.bot).map(p => p.name)))];
+  if (!names.includes(who)) who = names[0];
+  const mine = all.map(g => [g, g.s.players.findIndex(p => p.name === who && !p.bot)]).filter(x => x[1] >= 0);
+  const hits = {}; let pts = 0, darts = 0, hf = 0, s180 = 0, tr = 0, ok = 0, thrown = 0, wins = 0, multi = 0;
+  for (const [g, i] of mine) {
+    const p = g.s.players[i];
+    for (const [k, n] of Object.entries(p.hits)) { hits[k] = (hits[k] || 0) + n; thrown += n; }
+    if (g.s.cfg.mode === 'x01') { pts += p.st.pts; darts += p.st.darts; }
+    hf = Math.max(hf, p.st.hiFin); s180 += p.st.s180; tr += p.st.coTry; ok += p.st.coHit;
+    if (g.id && g.s.players.length > 1) { multi++; wins += g.s.winner === i; }
+  }
+  const max = Math.max(1, ...Object.entries(hits).filter(([k]) => k !== '0').map(x => x[1]));
+  const heat = x => { const k = hits[label(x)] || 0; return k ? `color-mix(in oklab,var(--coral) ${Math.round(30 + 70 * k / max)}%,var(--up2))` : 'var(--up)'; };
+  const top = Object.entries(hits).filter(([k]) => k !== '0').sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return `<div class="view"><div class="page"><h1>Statistik</h1>
+  ${!names.length ? '<p class="dim" style="margin-top:12px">Sobald eine Aufnahme gespielt ist, erscheinen hier Average, Finishes und deine Trefferkarte.</p>' : `
+  <div class="chips">${names.map(n => `<button data-a="who" data-v="${esc(n)}" aria-pressed="${n === who}">${esc(n)}</button>`).join('')}</div>
+  <div class="kpi">${[[de(pts / darts * 3), 'Average X01'], [multi ? `${wins}/${multi}` : '–', 'Siege'], [hf || '–', 'Höchstes Finish'], [tr ? de(ok / tr * 100, 0) + ' %' : '–', 'Checkout-Quote'], [s180, '180er'], [thrown, 'Darts gesamt']].map(([b, t]) => `<div><b>${b}</b><span>${t}</span></div>`).join('')}</div>
+  <h2>Trefferkarte</h2>${boardSVG({ g: GEO.classic, values: false, fill: heat, cls: 'board heat', attrs: 'role="img" aria-label="Trefferkarte"' })}
+  <p class="dim sm" style="text-align:center;margin-top:8px">${top.length ? 'Am häufigsten: ' + top.map(([k, n]) => `${k} (${n}×)`).join(', ') + '. ' : ''}Fehlwürfe: ${hits['0'] || 0}</p>`}
+  <h2>Beendete Spiele</h2>
+  ${games.map(({ id, s }) => `<details><summary><span style="flex:1">${title(s.cfg)}: ${headline(s)}</span><small class="dim">${new Date(id).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</small></summary>${statTable(s)}</details>`).join('') || '<p class="dim">Noch kein Spiel beendet.</p>'}
+  </div>${tabs('stats')}</div>`;
+}
+
+/* ---------- Steuerung ---------- */
+function render() {
+  const old = app.querySelector('.page'), y = old?.scrollTop, was = app.dataset.v;
+  if (store.view === 'game' && !store.game) store.view = 'home';
+  if (store.view === 'game') { S = replay(store.game.cfg, store.game.ev); archive(); }
+  const f = document.activeElement, key = f?.dataset?.a && [f.dataset.a, f.dataset.k, f.dataset.v], onBoard = f?.id === 'board' && f.matches(':focus-visible');
+  app.innerHTML = { game: gameView, home: homeView, stats: statsView }[store.view]();
+  app.dataset.v = store.view;
+  if (y && was === store.view) app.querySelector('.page').scrollTop = y;
+  if (onBoard) document.getElementById('board')?.focus({ preventScroll: true });
+  else if (key) [...app.querySelectorAll(`[data-a="${key[0]}"]`)].find(b => b.dataset.k === key[1] && b.dataset.v === key[2])?.focus({ preventScroll: true });
+  const row = app.querySelector('.cards'), cur = app.querySelector('.card.cur');
+  if (row && cur) row.scrollLeft = cur.offsetLeft - row.offsetLeft - 10;
+  if (S) schedule();
+  save();
+}
+const go = v => { store.view = v; edit = null; render(); };
+const startGame = cfg => { store.game = { cfg: structuredClone(cfg), ev: [] }; sheet = true; go('game'); };
+const addPlayer = n => {
+  n = n.trim(); const c = store.setup;
+  if (!n || c.players.length > 7 || c.players.some(p => p.name.toLowerCase() === n.toLowerCase())) return;
+  if (!store.names.includes(n)) store.names.push(n);
+  c.players.push({ name: n });
+};
+const ACT = {
+  home: () => go('home'), stats: () => go('stats'), resume: () => go('game'),
+  values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
+  miss: () => dartIn({ ...MISS }), next, undo() { const g = store.game; edit = null; g.ev = undo(g.cfg, g.ev); render(); },
+  edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
+  rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
+  mode(v) { store.setup.mode = v; render(); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
+  up(v) { const p = store.setup.players; p.splice(v - 1, 0, p.splice(v, 1)[0]); render(); }, rm(v) { store.setup.players.splice(v, 1); render(); },
+  addname(v) { addPlayer(v); render(); },
+  bot(v) { const p = store.setup.players, b = BOTS[v - 1], k = p.filter(q => q.bot === +v).length; p.push({ name: b.name + (k ? ' ' + (k + 1) : ''), bot: +v }); render(); },
+  start: () => startGame(store.setup), who(v) { who = v; render(); },
+};
+app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset.v, b.dataset.k); });
+app.addEventListener('submit', e => { e.preventDefault(); const i = document.getElementById('newname'); addPlayer(i.value); render(); document.getElementById('newname')?.focus(); });
+
+// Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
+let press = null;
+const canThrow = () => edit !== null || (S?.phase === 'throw' && !S.players[S.cur].bot);
+function show(x, e) {
+  const svg = document.getElementById('board'), lp = document.getElementById('loupe');
+  svg.querySelectorAll('.hot').forEach(q => q.classList.remove('hot'));
+  lp.hidden = !x; if (!x) return;
+  svg.querySelector(`[data-l="${label(x)}"]`).classList.add('hot');
+  lp.innerHTML = `${points(x)}<small>${spoken(x)}</small>`;
+  const b = svg.parentNode.getBoundingClientRect();
+  let px, py;
+  if (e) { px = e.clientX - b.left; py = e.clientY - b.top - 46; } else { px = b.width / 2; py = 70; }
+  lp.style.left = Math.min(b.width - 62, Math.max(62, px)) + 'px'; lp.style.top = py + 'px';
+}
+app.addEventListener('pointerdown', e => {
+  const svg = e.target.closest('#board'); if (!svg || !canThrow() || press || e.button) return;
+  const x = hitTest(svg, e); if (!x) return;
+  press = { id: e.pointerId, x }; svg.setPointerCapture(e.pointerId); show(x, e);
+});
+app.addEventListener('pointermove', e => { if (press?.id === e.pointerId) { press.x = hitTest(document.getElementById('board'), e); show(press.x, e); } });
+app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x) dartIn(x); } });
+app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
+app.addEventListener('keydown', e => {
+  if (e.target.id !== 'board' || !canThrow()) return;
+  const k = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  const RING = [[25, 2], [25, 1], [0, 1], [0, 3], [0, 2]];
+  cursor ??= { i: 0, r: 2 };
+  const at = () => { const [n, m] = RING[cursor.r]; return { n: n || ORDER[cursor.i], m }; };
+  if (k) { cursor.i = (cursor.i + k[0] + 20) % 20; cursor.r = Math.min(4, Math.max(0, cursor.r + k[1])); show(at()); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dartIn(at()); }
+});
+render();
+</script>
+</body>
+</html>
