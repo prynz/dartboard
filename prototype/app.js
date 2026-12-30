@@ -30,7 +30,6 @@ const defaults = () => ({
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
   history: [],
   coach: { min: 10, sessions: [], run: null, demo: false },
-  fb: { kind: 'idea', area: 'home', text: '', sent: false },
   cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, players: [] },
 });
 let store = defaults();
@@ -64,7 +63,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const ICON = {
   tv: 'M3 5h18v12H3zM8 21h8', trophy: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 15v5M8 20h8',
   go: 'M8 5l11 7-11 7z', flame: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1.500-2 0-5 2-9.500z', gear: 'M10.3 5.2L10.4 2.3L13.6 2.3L13.7 5.2L15.6 6.0L17.7 4.1L19.9 6.3L18.0 8.4L18.8 10.3L21.7 10.4L21.7 13.6L18.8 13.7L18.0 15.6L19.9 17.7L17.7 19.9L15.6 18.0L13.7 18.8L13.6 21.7L10.4 21.7L10.3 18.8L8.4 18.0L6.3 19.9L4.1 17.7L6.0 15.6L5.2 13.7L2.3 13.6L2.3 10.4L5.2 10.3L6.0 8.4L4.1 6.3L6.3 4.1L8.4 6.0ZM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
-  chat: 'M4 5h16v11H11l-4.500 4V16H4zM8 9h8M8 12h5', back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
+  back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
   play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
   flow: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', people: 'M9 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20c0-4 3-5.500 6.500-5.500s6.500 1.500 6.500 5.500M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.800c2.500.7 3.500 2.500 3.500 5.200', data: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', edit: 'M4 20l1-5L16 4l4 4L9 19z', bot: 'M5 9h14v10H5zM12 9V5M9 14h.01M15 14h.01',
@@ -434,7 +433,7 @@ const lookKit = () => {
     hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
-const homeView = () => LOOKS[store.look].home(lookKit()).replace(/<\/div>(\s*)<nav>/, `${fbRow()}</div>$1<nav>`);
+const homeView = () => LOOKS[store.look].home(lookKit());
 function setupView() {
   const c = store.setup, m = c.mode, S1 = (k, o) => seg('opt', k, c[k], o), nums = a => a.map(n => [n, n]);
   const legs = optRow(t('legs'), '', S1('legs', nums([1, 2, 3, 5]))), sets = optRow(t('sets'), '', S1('sets', nums([1, 2, 3])));
@@ -583,7 +582,7 @@ function profileView() {
   <div class="rows" style="margin-top:24px">${link('person', 0, 'edit', t('edit'))}${link('sub', 'people', 'people', t('people'), store.people.length - 1)}</div>
   <div class="rows" style="margin-top:14px">${link('sub', 'look', 'look', t('look'), [...new Set([THEMES[s.theme].name[li()], BOARDS[s.board].name[li()]])].join(', '))}
   ${link('sub', 'sound', s.on ? 'sound' : 'mute', t('sound'), !s.on ? (li() ? 'Off' : 'Aus') : mood === 'own' ? '' : t(MOODN[mood]))}${link('sub', 'flow', 'flow', t('flow'))}</div>
-  <div class="rows" style="margin-top:14px">${optRow(t('lang'), '', seg('pref', 'lang', s.lang, [['de', 'Deutsch'], ['en', 'English']]))}${link('sub', 'data', 'data', t('data'))}</div>${fbRow()}`);
+  <div class="rows" style="margin-top:14px">${optRow(t('lang'), '', seg('pref', 'lang', s.lang, [['de', 'Deutsch'], ['en', 'English']]))}${link('sub', 'data', 'data', t('data'))}</div>`);
 }
 function personView() {
   const i = ui.person ?? 0, p = store.people[i], col = ui.color ?? p?.color ?? COLORS[i % COLORS.length], s = store.set;
@@ -623,20 +622,9 @@ function soundView() {
 }
 const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
-/* ---------- Vorschläge ---------- */
-// Öffentliche Links erlauben keine Claude-Kommentare und kein Speichern. Darum entsteht hier eine fertige Nachricht, die der Betrachter selbst verschickt.
-const FB_KIND = [['idea', 'fbIdea'], ['change', 'fbChange'], ['bug', 'fbBug']], FB_AREA = [['home', 'fbHome'], ['game', 'game'], ['coach', 'coach'], ['stats', 'stats'], ['cup', 'fbCup'], ['look', 'look'], ['sound', 'sound'], ['other', 'fbOther']];
-const fbInfo = () => { const s = document.getElementById('screen'); return `${LOOKS[store.look].name}, ${s.offsetWidth} × ${s.offsetHeight}, ${li() ? 'English' : 'Deutsch'}`; };
-const fbMessage = () => { const f = store.fb, w = (l, k) => t(l.find(x => x[0] === k)[1]); return `Wurflinie: ${w(FB_KIND, f.kind)} (${w(FB_AREA, f.area)})\n\n${f.text.trim()}\n\n${fbInfo()}`; };
-const fbHref = () => store.fb.text.trim() ? `href="https://wa.me/?text=${encodeURIComponent(fbMessage()).replace(/'/g, '%27')}"` : 'aria-disabled="true"';
-const fbView = () => { const f = store.fb, off = f.text.trim() ? '' : 'disabled', chips = (k, l) => `<div class="chips" style="margin-top:0">${l.map(([id, x]) => `<button data-a="fb" data-k="${k}" data-v="${id}" aria-pressed="${f[k] === id}">${t(x)}</button>`).join('')}</div>`;
-  return sub('feedback', t('fbT'), `<p class="dim">${t('fbH')}</p><h2>${t('fbKind')}</h2>${chips('kind', FB_KIND)}<h2>${t('fbWhere')}</h2>${chips('area', FB_AREA)}
-  <h2><label for="fbtext">${t('fbText')}</label></h2><textarea id="fbtext" rows="5" maxlength="1500" placeholder="${t('fbPh')}">${esc(f.text)}</textarea><p class="dim sm" style="margin:8px 0 16px">${t('fbInfo', fbInfo())}</p>
-  <a class="btn go w" id="fbgo" role="link" target="_blank" rel="noopener" ${fbHref()}>${icon('chat')}${t('fbSend')}</a><button class="btn line w" id="fbcopy" style="margin-top:10px" data-a="fbcopy" ${off}>${t('fbCopy')}</button>`); };
-const fbRow = () => `<div class="rows fbr"><button class="row" data-a="feedback"><span class="tile">${icon('chat')}</span><span><b>${t('fbT')}</b><small>${t('fbS')}</small></span>${icon('fwd')}</button></div>`;
 const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
 const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt });
-const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, feedback: fbView };
+const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
 const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
 
 /* ---------- Darstellung ---------- */
@@ -658,12 +646,11 @@ function kids(a, b) {
 const looksEl = document.getElementById('looks');
 function drawLooks() {
   const x = document.createElement('template'), arr = (d, l) => `<button class="arr" data-step="${d}" aria-label="${l}">${icon(d < 0 ? 'back' : 'fwd')}</button>`;
-  x.innerHTML = arr(-1, li() ? 'Previous design' : 'Vorheriges Design') + `<div>${Object.entries(LOOKS).map(([k, l], i) => `<button data-look-id="${k}" aria-pressed="${k === store.look}">${i + 1} ${l.name}</button>`).join('')}</div>` + arr(1, li() ? 'Next design' : 'Nächstes Design') + `<button class="fbb" data-fb="1">${icon('chat')}Feedback</button>`;
+  x.innerHTML = arr(-1, li() ? 'Previous design' : 'Vorheriges Design') + `<div>${Object.entries(LOOKS).map(([k, l], i) => `<button data-look-id="${k}" aria-pressed="${k === store.look}">${i + 1} ${l.name}</button>`).join('')}</div>` + arr(1, li() ? 'Next design' : 'Nächstes Design');
   kids(looksEl, x.content);
 }
 looksEl.addEventListener('click', e => {
   const b = e.target.closest('button'), ids = Object.keys(LOOKS); if (!b) return;
-  if (b.dataset.fb) return ACT.feedback();
   setLook(b.dataset.lookId || ids[(ids.indexOf(store.look) + +b.dataset.step + ids.length) % ids.length]);
   looksEl.querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
 });
@@ -730,17 +717,6 @@ function savePerson(name, nick) {
 }
 const ACT = {
   look: v => setLook(JSON.parse(v)), hero(v) { store.set.hero = v; ui.heroN = (ui.heroN || 0) + 1; heroAgain(); render(); }, home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
-  feedback() {
-    const f = store.fb, s = store.sub; if (s === 'feedback') return;
-    if (f.sent) Object.assign(f, { text: '', sent: false });
-    f.area = store.view === 'game' ? 'game' : store.view === 'train' || store.view === 'coach' ? 'coach' : store.view === 'stats' ? 'stats' : ['cup', 'look', 'sound'].includes(s) ? s : store.view === 'home' && !s ? 'home' : store.view === 'home' ? 'game' : 'other';
-    go(store.view === 'home' ? 'home' : 'profile', 'feedback');
-  },
-  fb(v, k) { store.fb[k] = v; render(); },
-  async fbcopy() {
-    try { await navigator.clipboard.writeText(fbMessage()); toast(t('fbCopied')); store.fb.sent = true; save(); }
-    catch { document.getElementById('fbtext')?.select(); toast(t('fbSel')); }
-  },
   sub: v => go('profile', v), back() { store.view === 'home' ? go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
@@ -826,14 +802,7 @@ app.addEventListener('submit', e => {
   store.people.push({ name: n, color: COLORS.find(x => !store.people.some(p => p.color === x)) || COLORS[store.people.length % COLORS.length], nick: '' });
   c.players.push({ name: n }); i.value = ''; ui.panel = null; render();
 });
-app.addEventListener('input', e => {
-  if (e.target.id === 'fbtext') {
-    store.fb.text = e.target.value; store.fb.sent = false; save();
-    const a = document.getElementById('fbgo'), has = !!store.fb.text.trim(); document.getElementById('fbcopy').disabled = !has;
-    if (has) { a.href = `https://wa.me/?text=${encodeURIComponent(fbMessage())}`; a.removeAttribute('aria-disabled'); } else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
-    return;
-  } if (e.target.dataset?.t) { store.cupSetup.name = e.target.value; return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
-app.addEventListener('click', e => { if (e.target.closest('#fbgo[href]')) { store.fb.sent = true; save(); } });
+app.addEventListener('input', e => { if (e.target.dataset?.t) { store.cupSetup.name = e.target.value; return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
 app.addEventListener('change', e => { if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
 
 // Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.

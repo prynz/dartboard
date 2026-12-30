@@ -4,7 +4,6 @@
 .framed #looks{display:flex;position:absolute;z-index:40;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);align-items:center;gap:4px;padding:4px;border-radius:26px;background:#1c1c1a;color:#fff;font:600 16px/1.2 "Sofia Sans",system-ui,sans-serif}
 #looks button{min-height:44px;border-radius:22px;padding:0 18px;color:#d5d5cf;white-space:nowrap;flex:none}
 #looks .arr{width:44px;padding:0;display:grid;place-items:center;color:#fff}
-#looks .fbb{display:flex;align-items:center;gap:8px;background:#8fca7c;color:#18211d;margin-left:4px}
 #looks div{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 #looks [aria-pressed=true]{background:#fff;color:#1c1c1a}
 #looks :focus-visible{outline-color:#8fca7c;outline-offset:-3px}
