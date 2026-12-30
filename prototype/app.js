@@ -4,9 +4,11 @@ import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
-import { LOOKS, useLook } from './looks.js';
+import { LOOKS, useLook, heroCard, heroAgain } from './looks.js';
+import { HEROES } from './hero.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
+import { isIOS, Speaker } from './ios.js';
 
 /* ---------- Daten ---------- */
 const BOT_AVG = [10, 17, 27, 42, 68];
@@ -21,7 +23,7 @@ const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
   look: 'original', looks: {}, values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
-  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', ...MOODS.calm },
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
   game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
@@ -38,6 +40,7 @@ const load = o => {
   if (!o.people.length) o.people = base.people;
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
+  if (!HEROES[store.set.hero]) store.set.hero = 'walk';
   if (!LOOKS[store.look]) store.look = 'original';
   if (!THEMES[store.set.theme]) store.set.theme = 'plum';
   if (!BOARDS[store.set.board]) store.set.board = 'lounge';
@@ -82,11 +85,13 @@ let snd = null, lastSay = 0;
 const sound = force => force || store.set.on ? snd : null; // null statt false, sonst greift ?. nicht
 // Ton ist Beiwerk: Ein Fehler darin darf nie die Bedienung blockieren.
 const guard = o => new Proxy(o, { get(_, k) { const v = o[k]; return typeof v !== 'function' ? v : (...a) => { try { return v.apply(o, a); } catch (e) { console.warn('Ton', k, e); } }; } });
+const speaker = isIOS() ? new Speaker() : null;
 function wake() { // Browser erlauben Ton erst nach einer Berührung
   try {
-    snd ??= guard(new Sound(new (window.AudioContext || window.webkitAudioContext)()));
-    // iPhone: ohne das schweigt Web Audio bei aktivem Stummschalter; dort heißt der Zustand nach Anrufen „interrupted“
-    if (navigator.audioSession) navigator.audioSession.type = store.set.on ? 'playback' : 'auto';
+    // iPhone: vor dem ersten Klang als Medienwiedergabe anmelden (ios.js); nach Anrufen heißt der Zustand dort „interrupted“
+    if (navigator.audioSession) try { navigator.audioSession.type = store.set.on ? 'playback' : 'auto'; } catch {}
+    if (!snd) { snd = guard(new Sound(new (window.AudioContext || window.webkitAudioContext)())); if (speaker) snd.own(speaker); }
+    speaker?.wake(store.set.on);
     if (snd.ctx.state !== 'running') snd.ctx.resume();
     snd.volume(store.set.vol); loadClips();
   } catch { snd = null; }
@@ -185,7 +190,8 @@ const later = [];
 setInterval(() => { // gelegentlicher leiser Gesang
   if (store.set.on && store.set.chant && snd && store.view === 'game' && S?.phase !== 'over' && !document.hidden && Math.random() < .3) snd.chant(undefined, .014);
 }, 25000);
-document.addEventListener('visibilitychange', () => { ambience(); if (document.hidden) hush(); });
+document.addEventListener('visibilitychange', () => { ambience(); if (document.hidden) { hush(); speaker?.sleep(); } });
+if (speaker) for (const x of ['touchend', 'click']) document.addEventListener(x, () => speaker.wake(store.set.on), true); // iOS zählt nicht jedes pointerup als Berührung
 
 /* ---------- Effekte ---------- */
 const spawn = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; fx.append(e); return e; };
@@ -402,6 +408,19 @@ const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${k
 /* ---------- Spielen ---------- */
 const TILE = { x01: '501', cricket: icon('cricket'), clock: icon('clock'), shanghai: 'S·D·T', bobs: '27' };
 const who4 = ps => ps.map(p => esc(p.name)).join(', ');
+/** Letzte eigene Aufnahme aus dem laufenden Spiel, sonst aus dem Verlauf. from/left nur, wenn der Rest in X01 noch gilt. */
+function lastVisit() {
+  const me = store.people[0].name, g = store.game, live = g && replay(g.cfg, g.ev);
+  for (const s of [live, ...store.history.slice(0, 5).map(x => replay(x.cfg, x.ev))]) {
+    const i = s ? s.players.findIndex(p => !p.bot && p.name === me) : -1; if (i < 0) continue;
+    const now = s === live && s.phase !== 'over' && s.cfg.mode === 'x01', p = s.players[i], v = s.visit;
+    if (s.phase === 'throw' && s.cur === i && v.darts.length) return { darts: v.darts.map(d => ({ ...d, p: points(d) })), from: now ? v.from : null, left: now ? p.score : null };
+    const e = s.log.findLast(e => e.p === i && e.darts.length); if (!e) continue;
+    const fits = now && e.set === s.set && e.leg === s.leg && e.left === p.score;
+    return { darts: e.darts.map(d => ({ ...d, p: points(d) })), from: fits && !e.bust ? e.left + e.score : null, left: now ? p.score : null };
+  }
+  return null;
+}
 /** Bausteine, aus denen ein Design eigene Ansichten baut. */
 const lookKit = () => {
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
@@ -409,7 +428,7 @@ const lookKit = () => {
     state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
     days: () => week(coachData().sessions.map(r => r.id), Date.now()), streak: () => streak(coachData().sessions.map(r => r.id), Date.now()),
     goal: () => t('cMin', store.coach.min), cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
-    score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
+    hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
 function homeView() {
@@ -583,8 +602,15 @@ function personView() {
 }
 const peopleView = () => sub('people', t('people'), `${store.people.length > 1 ? `<div class="rows">${store.people.map((p, i) => i ? `<button class="row" data-a="person" data-v="${i}">${ava(p.name, p.color)}<span><b>${esc(p.name)}</b>${p.nick ? `<small>${esc(p.nick)}</small>` : ''}</span>${icon('fwd')}</button>` : '').join('')}</div>` : `<p class="dim">${t('addPeople')}</p>`}`,
   `<div class="foot"><button class="btn go w" data-a="person" data-v="${store.people.length}">${icon('plus')}${t('newPlayer')}</button></div>`);
+function heroPick() { // Vorschau startet bei jedem Antippen neu, dafür sorgt der wechselnde data-key
+  const c = heroCard(lookKit(), true), k = store.set.hero;
+  return `<div class="chips" style="margin:0 0 12px">${Object.entries(HEROES).map(([id, x]) => `<button data-a="hero" data-v="${id}" aria-pressed="${id === k}">${x[li()]}</button>`).join('')}</div>
+  <div class="${c.cls} demo" data-key="hero-${k}-${ui.heroN || 0}" aria-hidden="true">${c.html}</div>
+  <p class="dim sm" style="margin:10px 0">${HEROES[k][2 + li()]}</p><button class="btn line" data-a="hero" data-v="${k}">${t('replay')}</button>`;
+}
 const lookView = () => sub('look', t('look'), `
   <h2 style="margin-top:8px">${t('lookT')}</h2><div class="chips" style="margin-top:0">${Object.entries(LOOKS).map(([k, x]) => `<button data-a="look" data-v='"${k}"' aria-pressed="${k === store.look}">${x.name}</button>`).join('')}</div><p class="dim sm" style="margin-top:8px">${t('lookH')}</p>
+  <h2>${t('heroT')}</h2>${store.look === 'poster' ? heroPick() : `<p class="dim sm">${t('heroH')}</p>`}
   <h2>${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
   <p class="dim sm" style="margin-top:10px">${t('clearHint')}</p>
   <h2>${t('app')}</h2><div class="pick">${Object.entries(THEMES).map(([k, x]) => `<button data-a="pref" data-k="theme" data-v='"${k}"' aria-pressed="${store.set.theme === k}"><div class="sw1" style="background:${x.bg};color:${x.ink}"><b>501</b><span><i style="background:${x.up2}"></i><i style="background:${x.acc}"></i><i style="background:${x.good}"></i></span></div>${x.name[li()]}</button>`).join('')}</div>
@@ -696,11 +722,11 @@ function savePerson(name, nick) {
   go('profile', i ? 'people' : null); toast(t('saved'));
 }
 const ACT = {
-  look: v => setLook(JSON.parse(v)), home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
+  look: v => setLook(JSON.parse(v)), hero(v) { store.set.hero = v; ui.heroN = (ui.heroN || 0) + 1; heroAgain(); render(); }, home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
   sub: v => go('profile', v), back() { store.view === 'home' ? go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
-  flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
+  flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); if (v === 'on') speaker?.wake(store.set.on); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
   mood(v) { Object.assign(store.set, MOODS[JSON.parse(v)], { on: true }); render(); },
   demo(v) {
     hush(); const p = store.people[0], a = snd; if (!a) return;
@@ -806,6 +832,13 @@ app.addEventListener('pointerdown', e => {
   const x = hitTest(svg, e); if (!x) return;
   press = { id: e.pointerId, x }; try { svg.setPointerCapture(e.pointerId); } catch {} show(x, e);
 });
+// Lebendige Scheibe: neigt sich zum Finger
+app.addEventListener('pointermove', e => {
+  const h = e.target.closest?.('.hero.k-live'); if (!h || calm.matches) return;
+  const b = h.getBoundingClientRect(), f = (p, a, l) => Math.max(-1, Math.min(1, (p - a) / l * 2 - 1)).toFixed(2);
+  h.style.setProperty('--x', f(e.clientX, b.left, b.width)); h.style.setProperty('--y', f(e.clientY, b.top, b.height));
+});
+for (const x of ['pointerleave', 'pointercancel', 'pointerup']) app.addEventListener(x, e => { if (x !== 'pointerup' || e.pointerType !== 'mouse') app.querySelectorAll('.k-live').forEach(h => h.removeAttribute('style')); }, true);
 app.addEventListener('pointermove', e => { const svg = document.getElementById('board'); if (press?.id === e.pointerId && svg) { press.x = hitTest(svg, e); show(press.x, e); } });
 app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); ripple(e.clientX, e.clientY); dartIn(x); } } });
 app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });

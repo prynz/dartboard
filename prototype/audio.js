@@ -24,7 +24,8 @@ export class Sound {
     for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = f(i, n); }
     return b;
   }
-  volume(v) { this.master.gain.setTargetAtTime(v, this.ctx.currentTime, .05); }
+  own(speaker) { this.speaker = speaker; }
+  volume(v) { this.vol = v; this.master.gain.setTargetAtTime(v, this.ctx.currentTime, .05); }
   env(t, a, peak, d, out = this.master) {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
@@ -111,10 +112,11 @@ export class Sound {
   }
   /** Aufgenommene Ansage, Atmosphäre weicht solange zurück. */
   clip(buffer, from = 0, len = buffer.duration) {
+    if (this.speaker) { this.speaking(true); this.speaker.say(buffer, from, len, Math.min(1, (this.vol ?? 1) * 1.3), () => this.speaking(false)); return; }
     const s = this.talk = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = buffer; g.gain.value = 1.3; s.connect(g).connect(this.master); s.start(0, from, len);
     this.speaking(true); s.onended = () => { if (this.talk === s) { this.talk = null; this.speaking(false); } };
   }
-  stopClip() { const s = this.talk; this.talk = null; s?.stop(); }
+  stopClip() { this.speaker?.stop(); const s = this.talk; this.talk = null; s?.stop(); }
   speaking(on) { this.duck.gain.setTargetAtTime(on ? .35 : 1, this.ctx.currentTime, .15); }
 }
