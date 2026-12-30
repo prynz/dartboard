@@ -68,10 +68,12 @@ const ava = (n, c, cls = '') => `<span class="ava ${cls}" style="--c:${c}">${esc
 
 /* ---------- Klang ---------- */
 let snd = null, lastSay = 0;
-const sound = force => (force || store.set.on) && snd;
+const sound = force => force || store.set.on ? snd : null; // null statt false, sonst greift ?. nicht
+// Ton ist Beiwerk: Ein Fehler darin darf nie die Bedienung blockieren.
+const guard = o => new Proxy(o, { get(_, k) { const v = o[k]; return typeof v !== 'function' ? v : (...a) => { try { return v.apply(o, a); } catch (e) { console.warn('Ton', k, e); } }; } });
 function wake() { // Browser erlauben Ton erst nach einer Berührung
   try {
-    snd ??= new Sound(new (window.AudioContext || window.webkitAudioContext)());
+    snd ??= guard(new Sound(new (window.AudioContext || window.webkitAudioContext)()));
     if (snd.ctx.state === 'suspended') snd.ctx.resume();
     snd.volume(store.set.vol);
   } catch { snd = null; }
@@ -680,4 +682,7 @@ app.addEventListener('keydown', e => {
   if (k) { cursor.i = (cursor.i + k[0] + 20) % 20; cursor.r = Math.min(4, Math.max(0, cursor.r + k[1])); show(cur()); e.preventDefault(); }
   else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); wake(); show(null); dartIn(cur()); }
 });
-render();
+try { render(); } catch (e) { // unlesbarer gespeicherter Stand: Einstellungen und Verlauf behalten, laufendes Spiel verwerfen
+  console.warn('Neustart ohne laufendes Spiel', e);
+  store.game = store.coach.run = store.sub = null; store.view = 'home'; render();
+}
