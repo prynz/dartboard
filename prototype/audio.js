@@ -1,4 +1,4 @@
-// Alle Klänge werden live erzeugt (Web Audio), es liegen keine fremden Aufnahmen bei.
+// Klänge und Publikum werden live erzeugt (Web Audio). Nur die Caller-Ansagen in caller/ sind Aufnahmen (KI-Stimme, Artlist).
 // Die Melodie des Fangesangs ist selbst geschrieben.
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -109,5 +109,12 @@ export class Sound {
     }
     this.amb.g.gain.setTargetAtTime(vol * .2, now, .6);
   }
+  /** Aufgenommene Ansage, Atmosphäre weicht solange zurück. */
+  clip(buffer) {
+    const s = this.talk = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    s.buffer = buffer; g.gain.value = 1.3; s.connect(g).connect(this.master); s.start();
+    this.speaking(true); s.onended = () => { if (this.talk === s) { this.talk = null; this.speaking(false); } };
+  }
+  stopClip() { const s = this.talk; this.talk = null; s?.stop(); }
   speaking(on) { this.duck.gain.setTargetAtTime(on ? .35 : 1, this.ctx.currentTime, .15); }
 }

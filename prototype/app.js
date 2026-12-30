@@ -36,6 +36,7 @@ const load = o => {
   if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
   if (!o.people.length) o.people = base.people;
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
+  store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
   if (!LOOKS[store.look]) store.look = 'original';
   if (!THEMES[store.set.theme]) store.set.theme = 'plum';
   if (!BOARDS[store.set.board]) store.set.board = 'lounge';
@@ -84,7 +85,7 @@ function wake() { // Browser erlauben Ton erst nach einer Berührung
   try {
     snd ??= guard(new Sound(new (window.AudioContext || window.webkitAudioContext)()));
     if (snd.ctx.state === 'suspended') snd.ctx.resume();
-    snd.volume(store.set.vol);
+    snd.volume(store.set.vol); loadClips();
   } catch { snd = null; }
 }
 function ambience() {
@@ -92,9 +93,35 @@ function ambience() {
   const s = store.set, live = (store.view === 'game' && S?.phase !== 'over' || store.view === 'train') && !document.hidden;
   snd.ambience(s.on && live ? s.amb : 0);
 }
-function hush() { try { speechSynthesis.cancel(); } catch {} snd?.speaking(false); }
+// Aufgenommene Ansagen von Caller Scotty: Schlüssel -> Anzahl Fassungen, sie wechseln sich ab.
+const TAKES = { 180: 3, 177: 2, 174: 2, 171: 2, 150: 2, 140: 1, 45: 1, zero: 1, match: 1, nine: 1 }, clips = {}, turn = {};
+let clipEnd = 0, waiting = 0;
+function loadClips() {
+  for (const k in TAKES) for (let i = 1; i <= TAKES[k]; i++) {
+    const id = `${k}-${i}`; if (id in clips) continue;
+    clips[id] = null; // lädt gerade
+    fetch(`caller/${id}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => snd.ctx.decodeAudioData(b)).then(b => { clips[id] = b; }).catch(() => { delete clips[id]; });
+  }
+}
+function clipFor(m, mode) {
+  if (m.k === 'match') return 'match';
+  if (m.k === 'perfect') return m.darts === 9 ? 'nine' : '';
+  if (m.k === 'bust') return 'zero';
+  if (!['visit', '100', '140', '180'].includes(m.k) || ['cricket', 'clock', 'bobs'].includes(mode)) return '';
+  return m.score ? String(m.score) : 'zero';
+}
+/** Spielt die Aufnahme und liefert ihre Länge; 0, wenn es keine gibt (dann spricht die Gerätestimme). */
+function playClip(k, force) {
+  const a = sound(force), n = TAKES[k]; if (!a || !n || !force && !store.set.caller) return 0;
+  const i = turn[k] = (turn[k] ?? Math.floor(Math.random() * n)) % n + 1, b = clips[`${k}-${i}`]; if (!b) return 0;
+  hush(); a.clip(b); clipEnd = Date.now() + b.duration * 1000;
+  return b.duration;
+}
+function hush() { clearTimeout(waiting); clipEnd = 0; snd?.stopClip(); try { speechSynthesis.cancel(); } catch {} snd?.speaking(false); }
 function say(text, force) {
   if (!force && !(store.set.on && store.set.caller)) return;
+  clearTimeout(waiting);
+  if (clipEnd > Date.now()) { waiting = setTimeout(say, clipEnd - Date.now() + 150, text, force); return; } // nicht über die Aufnahme sprechen
   try {
     const en = store.set.callLang === 'en', u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
     u.lang = en ? 'en-GB' : 'de-DE';
@@ -127,12 +154,16 @@ function callFor(m, p, mode) {
 /** Caller, Publikum und Animation zu einer beendeten Aufnahme. */
 function react(m, p, mode, force) {
   const s = store.set, a = sound(force), crowd = a && (force || s.crowd);
-  const lvl = { perfect: 4, match: 3, 180: 3, shanghai: 3, marks9: 3, set: 2, leg: 2, 140: 1 }[m.k] || 0;
-  if (crowd && lvl) a.cheer(lvl);
+  const top = m.k === '140' && [177, 174, 171, 150].includes(m.score);
+  const lvl = { perfect: 4, match: 3, 180: 3, shanghai: 3, marks9: 3, set: 2, leg: 2, 140: top && m.score > 150 ? 2 : 1 }[m.k] || 0;
+  const len = playClip(clipFor(m, mode), force);
+  if (crowd && lvl) a.cheer(lvl, a.ctx.currentTime + len * .55); // der Jubel wächst aus der Ansage heraus
   if (crowd && (m.k === 'bust' || m.k === 'out')) a.groan();
   if (a && lvl > 2 && (force ? m.k === 'perfect' : s.chant)) a.chant(a.ctx.currentTime + 1.6, .035);
-  const c = callFor(m, p, mode); if (c) say(c, force);
+  const nick = m.k === 'match' && !p.bot && person(p.name)?.nick, c = len ? nick : callFor(m, p, mode);
+  if (c) say(c, force);
   const big = { 180: '180', perfect: m.darts === 9 ? '9-Darter' : t('perfLeg'), shanghai: 'Shanghai', marks9: t('marks9') }[m.k] || (m.finish >= 100 ? String(m.finish) : '');
+  if (top) celebrate(String(m.score), p.name, 900);
   if (big) celebrate(big, m.finish >= 100 && m.k !== 'perfect' ? `${t('hf')}, ${p.name}` : p.name, m.k === 'perfect' ? 2800 : 1200);
 }
 const later = [];
@@ -548,9 +579,9 @@ function soundView() {
   const s = store.set, mood = moodOf(s);
   return sub('sound', t('sound'), `<div class="rows">${flag('flag', 'on', s.on, t('sOn'))}${slider('vol', s.vol, t('vol'))}</div>
   <h2>${t('mood')}</h2>${seg('mood', '', mood, [['calm', t('calm')], ['pub', t('pubS')], ['arena', t('arenaS')]])}<p class="dim sm" style="margin-top:8px">${t('mood_' + mood)}</p>
-  <h2>${t('listen')}</h2><div class="chips" style="margin-top:0">${[['180', '180'], ['perfect', '9-Darter'], ['140', '140'], ['match', 'Game Shot'], ['bust', 'Bust'], ['amb', t('sAmb')], ['chant', t('sChant')]].map(([k, x]) => `<button data-a="demo" data-v="${k}">${x}</button>`).join('')}</div>
+  <h2>${t('listen')}</h2><div class="chips" style="margin-top:0">${[['180', '180'], ['177', '177'], ['174', '174'], ['171', '171'], ['150', '150'], ['140', '140'], ['perfect', '9-Darter'], ['match', 'Game Shot'], ['bust', 'Bust'], ['amb', t('sAmb')], ['chant', t('sChant')]].map(([k, x]) => `<button data-a="demo" data-v="${k}">${x}</button>`).join('')}</div>
   <details data-key="fine"><summary><span>${t('fine')}</span>${icon('fwd')}</summary><div class="rows">
-  ${flag('flag', 'hit', s.hit, t('sHit'))}${flag('flag', 'caller', s.caller, t('sCall'), t('sCallHint'))}${optRow(t('sCallL'), '', seg('pref', 'callLang', s.callLang, [['en', 'English'], ['de', 'Deutsch']]))}
+  ${flag('flag', 'hit', s.hit, t('sHit'))}${flag('flag', 'caller', s.caller, t('sCall'), t('sCallHint'))}
   ${flag('flag', 'crowd', s.crowd, t('sCrowd'), t('sCrowdHint'))}${slider('amb', s.amb, t('sAmb'))}${flag('flag', 'chant', s.chant, t('sChant'), t('sChantHint'))}</div></details>
   <p class="dim sm" style="margin-top:16px">${t('proto')}</p>`);
 }
@@ -660,7 +691,7 @@ const ACT = {
     hush(); const p = store.people[0], a = snd; if (!a) return;
     if (v === 'chant') return a.chant(undefined, .035);
     if (v === 'amb') { a.ambience(store.set.amb || .5); clearTimeout(later[0]); later[0] = setTimeout(ambience, 4500); return; }
-    react({ k: v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
+    react({ k: +v && v !== '180' ? '140' : v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
   },
   coach: () => go('coach'), bar(v) { bar = +v; render(); }, cmin(v) { store.coach.min = JSON.parse(v); render(); },
   sample() { const c = store.coach; if (c.demo) { c.sessions = c.sessions.filter(r => !r.demo); if (c.run?.demo) c.run = null; } c.demo = !c.demo; bar = null; render(); app.querySelector('.page').scrollTop = 0; },
