@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wurflinie Dartzähler</title>
-<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch, am Computer in einem Handy-Rahmen. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Ein Coach erstellt aus den Trefferquoten einen täglichen Trainingsplan. Mit Profil, sechs App-Designs, sechs Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
+<meta name="claude:search" content="Klickbarer Prototyp einer Dartzähler-App auf Deutsch und Englisch, am Computer in einem Handy-Rahmen. Man tippt Würfe auf eine große Dartscheibe, die in Double- und Triple-Feldern direkt die Punktwerte zeigt, und spielt 501, Cricket, Around the Clock, Shanghai oder Bob's 27 gegen Freunde oder Bots. Ein Kneipenmodus verwaltet Turniere mit Baum oder Tabelle und eigener Fernseher-Anzeige. Ein Coach erstellt aus den Trefferquoten einen täglichen Trainingsplan. Mit Profil, sechs App-Designs, sechs Dartscheiben, Caller, Publikum, Checkout-Vorschlägen und Statistik. Auch: Darts Scorer, Dart Counter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
 <style>
@@ -129,6 +129,45 @@ details>.in{padding:0 16px 14px;animation:fade .3s}details>.rows{animation:fade 
 .steps{display:flex;gap:4px;padding:8px 12px 0;flex:none}.steps i{height:6px;border-radius:3px;background:var(--up2);overflow:hidden}.steps u{display:block;height:100%;background:var(--good);transition:width .4s var(--ease)}
 .goalr{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--up2)}.goalr span{flex:1}.goalr b{font:800 26px/1 var(--num)}.goalr .i{color:var(--good)}
 
+/* Kneipenmodus */
+.chips.in button{background:var(--up2)}.chips.in .i{width:16px;color:var(--dim)}
+.bk{display:flex;gap:22px;overflow-x:auto;margin:0 -16px;padding:0 16px 8px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}
+.rd{flex:0 0 172px;display:flex;flex-direction:column;scroll-snap-align:start}.rd h3{font-size:14px;font-weight:600;color:var(--dim);margin-bottom:8px}
+.ms{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.mt{display:block;width:100%;background:var(--up);border-radius:14px;padding:6px 12px;border:2px solid transparent;text-align:left;position:relative}
+.rd:not(:last-child):not(.p3) .mt:after{content:"";position:absolute;left:calc(100% + 2px);top:50%;width:22px;height:2px;background:var(--up2)}
+.mt span{display:flex;justify-content:space-between;gap:8px;min-height:28px;align-items:center}.mt span b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt u{text-decoration:none;font:800 21px/1 var(--num)}
+.mt em{font-style:normal;font-weight:400;color:var(--dim)}.mt .l{color:var(--dim)}.mt .w u{color:var(--good)}.mt.nx{border-color:var(--acc)}.mt.live{border-color:var(--good)}.mt.bye span+span{color:var(--dim)}
+.lm{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lg{margin:0}.lg td:first-child{color:var(--ink);font-weight:600}
+.pod{display:flex;align-items:end;justify-content:center;gap:8px;text-align:center;margin-top:16px}.pod div{flex:1;max-width:130px}.pod b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+.pod i{display:block;font:800 40px/1 var(--num);padding-top:10px;border-radius:14px 14px 0 0;background:var(--up2);height:64px}.pod .p1 i{height:104px;background:var(--acc);color:var(--on)}.pod .p2 i{height:82px}
+
+@media(max-width:480px){#sizes button{min-width:0!important;padding:4px 9px!important}#sizes{gap:2px!important}#zoom{min-width:40px!important}}
+/* Fernseher, feste Größe 1280 x 720 */
+#tvslot,#tvx{display:none}.tv-on #tvslot{display:block;flex:none}.tv-only #tvslot{overflow:hidden;contain:strict}
+#tvb{width:1312px;height:752px;padding:16px;background:#0a0a0b;border-radius:18px;box-shadow:inset 0 0 0 2px #55534f,14px 26px 50px #0005;transform-origin:0 0}
+#tvs{width:1280px;height:720px;overflow:hidden;background:var(--bg);color:var(--ink);border-radius:5px}
+.tv{height:100%;display:flex;flex-direction:column;padding:30px 40px;gap:22px;font-size:26px;line-height:1.25}
+.tv header{display:flex;justify-content:space-between;align-items:baseline;gap:20px}.tv header b{font:800 52px/1 var(--num)}.tv header span{color:var(--dim)}
+.tv section{flex:1;min-height:0;display:flex}.tv footer{display:flex;gap:28px;align-items:center;background:var(--up);border-radius:18px;padding:14px 24px;white-space:nowrap;overflow:hidden}.tv footer b{color:var(--acc)}
+.tv .sc{gap:26px}.tv .mn{flex:1;display:flex;flex-direction:column;gap:18px}.tv aside{width:300px;display:flex;flex-direction:column;gap:10px;overflow:hidden}.tv aside h3{font-size:20px;font-weight:600;color:var(--dim)}
+.tv .ps{flex:1;display:flex;gap:16px;min-height:0}.tv .pl{flex:1;border-radius:28px;background:var(--up);padding:20px 26px;color:var(--dim);display:flex;flex-direction:column;justify-content:space-between;transition:background .3s,color .3s}
+.tv .pl.cur{background:var(--c);color:var(--pi)}.tv .pl h2{margin:0;font-size:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tv .pl strong{font:800 190px/.85 var(--num);color:var(--ink);font-variant-numeric:tabular-nums}.tv .pl.cur strong{color:var(--pi)}
+.tv .pl p{display:flex;justify-content:space-between}.tv .cm{display:flex;justify-content:space-between}.tv .cm i{font:700 20px/1.2 "Sofia Sans";text-align:center}.tv .cm svg{display:block;width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.tv:has(.cm) .pl strong{font-size:130px}
+.tv .vs{display:grid;grid-template-columns:repeat(3,1fr) 1.1fr;gap:12px}.tv .vs>*{height:84px;border-radius:18px;background:var(--up);display:grid;place-items:center;font:800 52px/1 var(--num)}.tv .vs .on{background:var(--up2)}.tv .vs b{background:none;font-size:76px}
+.tv .ms1{height:52px;text-align:center;font-weight:700;font-size:32px;color:var(--good)}.tv .ms1.big{font:800 60px/52px var(--num);color:var(--acc)}
+.tv .mt{padding:6px 16px}.tv .mt span{min-height:38px;font-size:22px}.tv .mt u{font-size:30px}
+.tv .tree{align-items:stretch}.tv .bk{margin:0;padding:0;flex:1;gap:30px;overflow:hidden}.tv .rd{flex:1 1 0}.tv .rd h3{font-size:24px}.tv .rd:not(:last-child) .mt:after{width:30px}
+.tv .rd:has(.mt:nth-child(5)) .mt{padding:0 14px}.tv .rd:has(.mt:nth-child(5)) .mt span{min-height:0;height:23px;line-height:23px;font-size:18px}.tv .rd:has(.mt:nth-child(5)) .mt u{font-size:23px}.tv .rd:has(.mt:nth-child(5)) .ms{gap:3px}
+.tv .lg{font-size:28px;align-self:start}.tv .lg th{font-size:22px}.tv .lg td{padding:9px 6px}.tv aside .lg{font-size:20px}.tv aside .lg th{font-size:16px}.tv .lg:has(tr:nth-child(10)){font-size:22px}.tv .lg:has(tr:nth-child(10)) td{padding:3px 6px}
+.tv .end{flex-direction:column;align-items:center;justify-content:center;gap:20px}.tv .end h1{font-size:92px;text-align:center}.tv .pod{gap:14px;margin:0}.tv .pod div{width:240px;max-width:none}.tv .pod i{font-size:70px;height:110px}.tv .pod .p1 i{height:180px}.tv .pod .p2 i{height:144px}
+.tv .bst{display:flex;gap:60px;text-align:center;font-size:22px;color:var(--dim)}.tv .bst b{display:block;font:800 52px/1 var(--num);color:var(--ink)}
+/* nur Fernseher, bildschirmfüllend */
+.tv-only body{background:#000}.tv-only #slot,.tv-only #sizes{display:none!important}.tv-only #stage{display:grid;place-items:center;height:100%}
+.tv-only #tvb{padding:0;width:1280px;height:720px;border-radius:0;box-shadow:none}
+.tv-only #tvx{display:grid;place-items:center;position:fixed;z-index:50;right:12px;bottom:12px;width:48px;height:48px;border-radius:50%;background:#fff3;color:#fff}
+
 /* Statistik, Design, Dialoge */
 .kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;margin-top:20px}
 .kpi b{display:block;font:800 40px/1 var(--num)}.kpi span{font-size:14px;color:var(--dim)}
@@ -181,8 +220,10 @@ td,th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--up2)}th{fon
 <div id="status" aria-hidden="true"><b id="time">9:41</b><span id="notch"></span><svg width="68" height="14" viewBox="0 0 68 14" fill="currentColor"><rect x="0" y="9" width="3" height="4" rx="1"/><rect x="5" y="6.500" width="3" height="6.500" rx="1"/><rect x="10" y="3.500" width="3" height="9.500" rx="1"/><rect x="15" y="1" width="3" height="12" rx="1"/><path d="M31 3c-2.700 0-5 1-6.800 2.700l1.400 1.500a7.800 7.800 0 0 1 10.800 0l1.400-1.500A9.800 9.800 0 0 0 31 3zm0 4.200c-1.500 0-2.800.6-3.800 1.500L31 13l3.800-4.300c-1-.9-2.300-1.500-3.800-1.500z"/><rect x="43" y="1.500" width="20" height="11" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.200"/><rect x="45" y="3.500" width="14" height="7" rx="1.800"/><rect x="64.500" y="5" width="2" height="4" rx="1"/></svg></div>
 <div id="app"></div><div id="fx" aria-hidden="true"></div><div id="homebar" aria-hidden="true"></div>
 </div></div></div>
-<div id="sizes" role="group" aria-label="Handygröße"><button value="S">S<small>360 × 740</small></button><button value="M">M<small>390 × 844</small></button><button value="L">L<small>430 × 932</small></button><span id="zoom"></span></div></div>
-<script type="module" src="mockup.js"></script>
+<div id="tvslot" aria-label="Fernseher-Anzeige"><div id="tvb"><div id="tvs"></div></div></div>
+<button id="tvx" aria-label="Fernseher-Anzeige schließen"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div id="sizes" role="group" aria-label="Handygröße"><button value="S">S<small>360 × 740</small></button><button value="M">M<small>390 × 844</small></button><button value="L">L<small>430 × 932</small></button><button id="tvb1" value="TV">TV<small>1280 × 720</small></button><span id="zoom"></span></div></div>
 <script type="module" src="app.js"></script>
+<script type="module" src="mockup.js"></script>
 </body>
 </html>

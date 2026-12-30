@@ -1,6 +1,8 @@
-import { ORDER, CRICKET, MISS, BOTS, points, label, replay, undo, correct, suggest, checkout, botThrow, moment } from './engine.js';
+import { ORDER, CRICKET, MISS, BOTS, points, label, replay, undo, correct, suggest, checkout, botThrow, moment, apply } from './engine.js';
 import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
+import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
+import { cupUi } from './cupui.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 
@@ -23,6 +25,7 @@ const defaults = () => ({
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
   history: [],
   coach: { min: 10, sessions: [], run: null, demo: false },
+  cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, players: [] },
 });
 let store = defaults();
 const load = o => {
@@ -31,14 +34,16 @@ const load = o => {
   // Stand der ersten Prototyp-Version: nur Namen, keine Profile
   if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
   if (!o.people.length) o.people = base.people;
-  store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach } };
+  store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   if (!THEMES[store.set.theme]) store.set.theme = 'plum';
   if (!BOARDS[store.set.board]) store.set.board = 'lounge';
 };
 try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
 load(window.claude?.hot?.data);
 try { window.claude?.hot?.snapshot(() => store); } catch {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+// Zweiter Tab mit #tv zeigt nur an: Er folgt dem gespeicherten Stand des ersten und schreibt nie.
+const tvTab = () => location.hash === '#tv';
+const save = () => { if (!tvTab()) try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 
 const app = document.getElementById('app'), fx = document.getElementById('fx');
 const li = () => store.set.lang === 'en' ? 1 : 0;
@@ -47,6 +52,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const num = (x, k = 1) => Number.isFinite(x) ? x.toLocaleString(li() ? 'en-GB' : 'de-DE', { minimumFractionDigits: k, maximumFractionDigits: k }) : '–';
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const ICON = {
+  tv: 'M3 5h18v12H3zM8 21h8', trophy: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 15v5M8 20h8',
   back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
   play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
@@ -238,20 +244,26 @@ function next() {
   if (S.cfg.mode === 'x01' && p.in && checkout(p.score, 3, S.cfg.out)) say(store.set.callLang === 'en' ? `${callName(p)}, you require ${p.score}` : `${callName(p)}, Rest ${p.score}`);
 }
 function archive() { // Fertiges Spiel genau einmal in den Verlauf; nach Rückgängig wieder heraus
-  const g = store.game;
+  const g = store.game, k = g.cfg.cup, c = store.cup;
+  if (k && c?.id === k.id) { // Turnierspiel: Ergebnis eintragen, nach Rückgängig wieder heraus
+    const m = cupView(c).find(k.match);
+    if (S.phase === 'over' && !g.id && m) { const r = fromGame(S, c, m); setResult(c, m.id, r.legs, { st: r.st, game: true }); }
+    else if (S.phase !== 'over' && g.id) clearResult(c, k.match);
+  }
   if (S.phase === 'over' && !g.id) { g.id = Date.now(); store.history.unshift({ id: g.id, cfg: g.cfg, ev: g.ev.slice() }); store.history.length = Math.min(store.history.length, 60); }
   else if (S.phase !== 'over' && g.id) { store.history = store.history.filter(h => h.id !== g.id); delete g.id; }
 }
 function schedule() {
   clearTimeout(timer);
+  if (tvTab()) return;
   if (store.view === 'train' && T.phase === 'next' && store.auto && !ui.ask) timer = setTimeout(next, 1800);
   if (store.view !== 'game' || edit !== null || ui.ask) return;
   const bot = S.players[S.cur].bot;
   if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
-  else if (S.phase === 'next' && (bot || store.auto)) timer = setTimeout(next, 1800);
+  else if ((S.phase === 'next' && (bot || store.auto)) || (S.phase === 'legwon' && S.players.every(p => p.bot))) timer = setTimeout(next, 1800);
 }
 const roundInfo = () => {
-  const c = S.cfg, p = S.players[S.cur], parts = c.demo ? [t('example')] : [], total = c.mode === 'bobs' ? 21 : c.rounds;
+  const c = S.cfg, p = S.players[S.cur], parts = c.demo ? [t('example')] : c.cup && store.cup?.id === c.cup.id ? [esc(store.cup.name)] : [], total = c.mode === 'bobs' ? 21 : c.rounds;
   if (c.mode === 'shanghai' || c.mode === 'bobs') parts.push(t('round', Math.min(p.visits + (S.phase === 'throw' ? 1 : 0), total), total));
   else { if (c.sets > 1) parts.push(t('set', S.set + 1)); parts.push(c.legs > 1 || c.sets > 1 ? t('legOf', S.leg + (S.phase === 'throw' || S.phase === 'next' ? 1 : 0) || 1, c.legs) : t('oneLeg')); }
   return parts.join(' · ');
@@ -313,6 +325,7 @@ function gameView() {
   ${actBar(store.game.ev.length, free, S.phase === 'over' ? 'result' : 'next', S.phase === 'throw' || edit !== null, main)}
   </div>${S.phase === 'over' && sheet && edit === null ? resultSheet() : ''}`;
 }
+const inCup = () => S.cfg.cup && store.cup?.id === S.cfg.cup.id;
 function rowsFor(s) {
   const r = [], m = s.cfg.mode, st = f => s.players.map(p => f(p.st, p));
   if (s.cfg.sets > 1) r.push(['Sets', st((_, p) => p.sets)]);
@@ -325,7 +338,7 @@ function rowsFor(s) {
 }
 const statTable = s => `<div style="overflow-x:auto"><table><tr><th></th>${s.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${rowsFor(s).map(([k, vs]) => `<tr><td>${k}</td>${vs.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const headline = s => s.draw ? t('draw') : s.players.length === 1 ? t(s.players[0].out ? 'out1' : 'done1') : t(s.visit.shanghai ? 'shang' : 'wins', esc(s.players[s.winner].name));
-const resultSheet = () => `<div class="sheet" data-key="result"><div role="dialog" aria-label="${t('result')}"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button><button class="btn go" data-a="rematch">${t('rematch')}</button></div><button class="btn w" style="margin-top:8px" data-a="home">${t('overview')}</button></div></div>`;
+const resultSheet = () => `<div class="sheet" data-key="result"><div role="dialog" aria-label="${t('result')}"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button>${inCup() ? `<button class="btn go" data-a="cup">${t('kTo')}</button></div>` : `<button class="btn go" data-a="rematch">${t('rematch')}</button></div><button class="btn w" style="margin-top:8px" data-a="home">${t('overview')}</button>`}</div></div>`;
 
 /* ---------- Bausteine ---------- */
 const seg = (act, k, cur, opts) => { const i = opts.findIndex(o => o[0] === cur); return `<div class="segc${i < 0 ? ' no' : ''}" style="--n:${opts.length};--i:${Math.max(0, i)}">${opts.map(([v, x]) => `<button data-a="${act}" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${cur === v}">${x}</button>`).join('')}</div>`; };
@@ -346,7 +359,7 @@ function homeView() {
   return page('home', `<div class="head"><h1>${t('hello', esc(store.people[0].name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(store.people[0].name, store.people[0].color)}</button></div>
   ${run ? `<button class="card0" data-a="resume"><span><b>${t('resume', title(g.cfg))}</b><small>${who4(g.cfg.players)}</small></span>${icon('fwd')}</button>`
     : c.players.length ? `<button class="card0" data-a="start"><span><b>${t('again')}</b><small>${title(c)} · ${who4(c.players)}</small></span>${icon('fwd')}</button>` : ''}
-  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<h2>${t('training')}</h2><div class="rows" style="margin-bottom:10px">${link('coach', '', 'coach', t('coach'), '').replace('</b>', `</b><small>${t('cRow')}</small>`)}</div>${modes(['clock', 'shanghai', 'bobs'])}`);
+  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<div class="rows" style="margin-top:10px">${link('cup', '', 'trophy', store.cup ? esc(store.cup.name) : t('kTitle'), '').replace('</b>', `</b><small>${t('kRow')}</small>`)}</div><h2>${t('training')}</h2><div class="rows" style="margin-bottom:10px">${link('coach', '', 'coach', t('coach'), '').replace('</b>', `</b><small>${t('cRow')}</small>`)}</div>${modes(['clock', 'shanghai', 'bobs'])}`);
 }
 function setupView() {
   const c = store.setup, m = c.mode, S1 = (k, o) => seg('opt', k, c[k], o), nums = a => a.map(n => [n, n]);
@@ -529,7 +542,8 @@ function soundView() {
 const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
 const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
-const SUBS = { setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
+const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt });
+const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
 const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
 
 /* ---------- Darstellung ---------- */
@@ -557,8 +571,9 @@ function render() {
   if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
   const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
-  tpl.innerHTML = (html + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
+  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
   kids(app, tpl.content);
+  if (document.documentElement.classList.contains('tv-on')) drawTv();
   app.dataset.v = store.view;
   if (store.view === 'game') {
     if (wasGame) countUp(old);
@@ -569,7 +584,21 @@ function render() {
   schedule();
   ambience(); save();
 }
+function drawTv() { const x = document.createElement('template'); x.innerHTML = KU.tv().replace(/>\s+</g, '><'); kids(document.getElementById('tvs'), x.content); }
+addEventListener('tv', drawTv);
+addEventListener('storage', e => { if (!tvTab() || e.key !== KEY || !e.newValue) return; try { load(JSON.parse(e.newValue)); render(); } catch {} });
 const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; if (view === 'game') own = costs(coachData(false).an); render(); };
+/** Neues Spiel starten; vorher fragen, falls ein anderes läuft. */
+function launch(cfg) {
+  const g = store.game;
+  if (g && !g.cfg.demo && g.ev.length && replay(g.cfg, g.ev).phase !== 'over') ask(t('discardT'), t('discard', title(g.cfg)), t('discardY'), () => startGame(cfg));
+  else startGame(cfg);
+}
+function addGuest(name, extra = {}) {
+  const p = store.cupSetup.players; name = name.trim(); if (!name || p.length >= CUP_MAX) return false;
+  if (p.some(q => q.name.toLowerCase() === name.toLowerCase())) { toast(t('taken')); return false; }
+  p.push({ name, ...extra }); return true;
+}
 function startGame(cfg) {
   store.game = { cfg: structuredClone(cfg), ev: [] }; sheet = true; go('game');
   const p = S.players[0], en = store.set.callLang === 'en';
@@ -619,20 +648,47 @@ const ACT = {
     while ([...p, ...store.people].some(q => q.name === n)) n = `${base} ${++k}`;
     p.push({ name: n, bot: +v }); ui.panel = null; render();
   },
-  start() {
-    const g = store.game;
-    if (g && !g.cfg.demo && g.ev.length && replay(g.cfg, g.ev).phase !== 'over') ask(t('discardT'), t('discard', title(g.cfg)), t('discardY'), () => startGame(store.setup));
-    else startGame(store.setup);
+  start: () => launch(store.setup),
+  cup: () => go('home', 'cup'), kopt(v, k) { store.cupSetup[k] = JSON.parse(v); render(); }, kthird() { store.cupSetup.third = !store.cupSetup.third; render(); },
+  kjoin(v) { addGuest(v); render(); }, kout(v) { store.cupSetup.players.splice(v, 1); render(); },
+  kbot() { // reihum verschieden starke Bots
+    const p = store.cupSetup.players, k = p.filter(q => q.bot).length, b = BOTS[(k + 2) % 5], base = b.name[li()]; let n = base, i = 1;
+    while (p.some(q => q.name === n)) n = `${base} ${++i}`;
+    addGuest(n, { bot: b.level }); render();
   },
+  kcreate() {
+    const s = store.cupSetup, x01 = s.mode === 'x01';
+    store.cup = newCup({ name: s.name.trim() || t('kEvening'), format: s.format, third: s.third, players: s.players, cfg: { mode: s.mode, start: x01 ? s.start : 501, in: 'single', out: x01 ? s.out : 'double', legs: s.legs, sets: 1, cut: false } });
+    go('home', 'cup');
+  },
+  kmatch(v) { ui.match = v; ui.first = 0; render(); }, kfirst(v) { ui.first = JSON.parse(v); render(); }, kclose() { ui.match = null; render(); },
+  kplay() {
+    const c = store.cup, m = cupView(c).find(ui.match), ps = [c.players[m.a], c.players[m.b]]; if (ui.first) ps.reverse();
+    ui.match = null; launch({ ...c.cfg, players: ps, cup: { id: c.id, match: m.id } });
+  },
+  ksim() {
+    const c = store.cup, m = cupView(c).find(ui.match), s = replay({ ...c.cfg, players: [c.players[m.a], c.players[m.b]] }, []);
+    for (let i = 0; s.phase !== 'over' && i < 50000; i++) apply(s, s.phase === 'throw' ? botThrow(s) : 'next');
+    if (s.phase === 'over') { const r = fromGame(s, c, m); setResult(c, m.id, r.legs, { st: r.st }); }
+    ui.match = null; render();
+  },
+  kres(v) { dropCupGame(ui.match); setResult(store.cup, ui.match, v.split(',').map(Number)); ui.match = null; render(); }, kclear() { clearResult(store.cup, ui.match); ui.match = null; render(); },
+  kend() {
+    const end = () => { if (store.game?.cfg.cup) store.game = null; store.cup = null; go('home', 'cup'); };
+    cupView(store.cup).done ? end() : ask(t('kEnd'), t('kEndT'), t('kEnd'), end);
+  },
+  ktv: () => dispatchEvent(new CustomEvent('tv-toggle')),
   who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
   delhist: () => ask(t('delH'), t('delHT', nHist()), t('del'), () => { store.history = []; store.coach.sessions = []; store.coach.run = null; if (store.game?.id) store.game = null; render(); }),
   reset: () => ask(t('delA'), t('delAT'), t('del'), () => { const lang = store.set.lang; store = defaults(); store.set.lang = lang; store.game = null; who = null; go('home'); }),
   delperson(v) { const p = store.people[v]; ask(t('delP', esc(p.name)), t('delPT'), t('del'), () => { store.people.splice(v, 1); store.setup.players = store.setup.players.filter(q => q.bot || q.name !== p.name); go('profile', 'people'); }); },
 };
+/** Wird ein Ergebnis von Hand eingetragen, entfällt das dazu laufende Spiel. */
+function dropCupGame(id) { const g = store.game; if (g?.cfg.cup?.id === store.cup.id && g.cfg.cup.match === id && !g.id) store.game = null; }
 const QUIET = new Set(['miss', 'demo']);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); return; }
+  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
   if (b.disabled) return;
   wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
   ACT[b.dataset.a](b.dataset.v, b.dataset.k);
@@ -640,12 +696,13 @@ app.addEventListener('click', e => {
 app.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.dataset.f === 'person') return savePerson(document.getElementById('pname').value, document.getElementById('pnick').value);
+  if (e.target.dataset.f === 'guest') { const g = document.getElementById('guest'); if (addGuest(g.value)) g.value = ''; render(); return g.focus(); }
   const i = document.getElementById('newname'), n = i.value.trim(), c = store.setup; if (!n) return;
   if ([...store.people, ...c.players].some(p => p.name.toLowerCase() === n.toLowerCase())) return toast(t('taken'));
   store.people.push({ name: n, color: COLORS.find(x => !store.people.some(p => p.color === x)) || COLORS[store.people.length % COLORS.length], nick: '' });
   c.players.push({ name: n }); i.value = ''; ui.panel = null; render();
 });
-app.addEventListener('input', e => { const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
+app.addEventListener('input', e => { if (e.target.dataset?.t) { store.cupSetup.name = e.target.value; return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
 app.addEventListener('change', e => { if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
 
 // Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
