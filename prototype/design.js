@@ -20,6 +20,7 @@ export const THEMES = {
   market: { name: ['Markt', 'Market'], dark: true, bg: '#18211d', up: '#242f2a', up2: '#35433c', line: '#5a6e64', ink: '#ffffff', dim: '#b4c2ba', acc: '#ffcb4d', go: '#8fca7c', good: '#8fca7c', bad: '#ff9a85' },
   matchday: { name: ['Matchday', 'Matchday'], dark: false, bg: '#f7f8fd', up: '#e7ebf9', up2: '#d3dbf5', line: '#8794cf', ink: '#111c63', dim: '#465193', acc: '#ff6a35', go: '#1f37d1', good: '#0c6b58', bad: '#b8260f' },
   athlet: { name: ['Athlet', 'Athlete'], dark: true, bg: '#232427', up: '#2f3135', up2: '#42464d', line: '#686d76', ink: '#ffffff', dim: '#b6bac1', acc: '#dc292b', go: '#dc292b', good: '#7db4ff', bad: '#ff9a85' },
+  glas: { name: ['Glas', 'Glass'], dark: true, bg: '#151a19', up: '#2b3130', up2: '#3b4240', line: '#75807b', ink: '#ffffff', dim: '#bfc7c2', acc: '#dcf65f', go: '#dcf65f', good: '#dcf65f', bad: '#ffa794' },
 };
 
 // s Single, d Double, t Triple: jeweils [Feld der 20, Feld der 1]; b: [Bull 50, Bull 25]
@@ -34,6 +35,7 @@ export const BOARDS = {
   market: { name: ['Markt', 'Market'], s: ['#2a3832', '#f6f2e4'], d: ['#f27b62', '#7dbb69'], t: ['#f27b62', '#7dbb69'], b: ['#ffcb4d', '#7dbb69'], line: '#18211d', rim: '#0f1613' },
   matchday: { name: ['Matchday', 'Matchday'], s: ['#1b2b9e', '#ffffff'], d: ['#ff6a35', '#a9bcff'], t: ['#ff6a35', '#a9bcff'], b: ['#ff6a35', '#a9bcff'], line: '#111c63', rim: '#111c63' },
   athlet: { name: ['Athlet', 'Athlete'], s: ['#2c2e32', '#dcdee2'], d: ['#dc292b', '#5a9bff'], t: ['#dc292b', '#5a9bff'], b: ['#dc292b', '#ff8a3c'], line: '#141517', rim: '#141517' },
+  glas: { name: ['Glas', 'Glass'], s: ['#343b39', '#e9ebe8'], d: ['#dcf65f', '#8d9793'], t: ['#dcf65f', '#8d9793'], b: ['#dcf65f', '#ffffff'], line: '#1b2120', rim: '#f3f4f1' },
 };
 export const inks = (b, k) => b.ink?.[k] || b[k].map(inkOn);
 

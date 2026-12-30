@@ -78,11 +78,32 @@ const athlet = {
   },
 };
 
+const glas = {
+  /** Scheibe im Zifferblatt: Das Glassegment zeigt, wie weit die Partie ist, der Chip den Stand. Darunter gestapelte Glaskarten. */
+  home(h) {
+    const { t, esc, icon, ava, title, names, desc, tile, me, last, run, state: s, setup, cup } = h;
+    const st = h.stats(), cfg = run ? run.cfg : setup, p = run && (s.players.find(p => !p.bot && p.name === me.name) || s.players[s.cur]);
+    const part = !p ? 0 : cfg.mode === 'x01' ? 1 - p.score / cfg.start : cfg.mode === 'clock' ? (p.target - 1) / 21 : 0, a = Math.max(0, Math.min(.995, part)) * 2 * Math.PI;
+    const x = 110 + 104 * Math.sin(a), y = 110 - 104 * Math.cos(a), big = a > Math.PI ? 1 : 0, act = run ? 'resume' : last ? 'start' : 'mode', who = run ? run.cfg.players : last || [];
+    const val = p ? h.score(p) : cfg.mode === 'x01' ? cfg.start : tile[cfg.mode], label = run ? cap1(t('resume', '').trim()) : t('go');
+    const row = (d, v, ic, b, sm, k = '') => `<button class="gc${k}" data-a="${d}" data-v="${v}"><i>${ic}</i><span><b>${b}</b><small>${sm}</small></span><i>${icon('fwd')}</i></button>`;
+    const box = (d, v, b, sm, x, k = '') => `<button class="gx${k}" data-a="${d}" data-v="${v}"><strong>${b}</strong><small>${sm}</small><b>${x}</b></button>`;
+    return `<div class="view" data-key="home-glas"><div class="page"><div class="gh"><button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${h.sound}" aria-label="${t('sound')}">${icon(h.sound ? 'sound' : 'mute')}</button><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
+    <h1>${t('hello', esc(me.name))}</h1><p class="dim">${title(cfg)}${run ? ' · ' + h.round() : ''}</p>
+    <div class="gd" aria-hidden="true"><svg class="gr" viewBox="0 0 220 220">${a ? `<path class="f" d="M110 110V6A104 104 0 ${big} 1 ${x.toFixed(1)} ${y.toFixed(1)}Z"/>` : ''}<circle cx="110" cy="110" r="104"/>${a ? `<path class="p" pathLength="1" d="M110 6A104 104 0 ${big} 1 ${x.toFixed(1)} ${y.toFixed(1)}"/>` : ''}</svg><div class="gp">${h.board()}</div>
+    <span class="gv" style="left:${(x / 2.2).toFixed(1)}%;top:${(y / 2.2).toFixed(1)}%"><b>${val}</b>${p ? `<small>${esc(p.name)}</small>` : ''}</span></div>
+    <div class="gs">${row(act, 'x01', icon('go'), label, who.length ? who.map(p => esc(p.name)).join(', ') : desc('x01'), ' on')}${['x01', 'cricket'].map(k => row('mode', k, tile[k], names[k], desc(k))).join('')}</div>
+    <div class="gb2">${box('stats', '', st.darts ? h.num(st.pts / st.darts * 3) : '–', t('sAvg'), t('stats'), ' on')}${box('coach', '', h.streak(), t(h.streak() === 1 ? 'aDay' : 'aDays'), t('coach'))}${box('cup', '', h.cupInfo(), cup ? esc(cup.name) : t('kRow'), t('kTitle'), ' wide')}</div>
+    <h2>${t('training')}</h2><div class="gs">${['clock', 'shanghai', 'bobs'].map(k => row('mode', k, tile[k], names[k], desc(k))).join('')}</div></div>${h.tabs('home')}</div>`;
+  },
+};
+
 export const LOOKS = {
   original: { name: 'Original', theme: 'plum', board: 'lounge' },
   poster: { name: 'Poster', theme: 'market', board: 'market', fonts: 'Anton&family=Archivo:wdth,wght@125,900&family=Figtree:wght@400;600;700', ...poster },
   matchday: { name: 'Matchday', theme: 'matchday', board: 'matchday', fonts: 'Unbounded:wght@600&family=Hanken+Grotesk:wght@400;600;700', ...matchday },
   athlet: { name: 'Athlet', theme: 'athlet', board: 'athlet', fonts: 'Barlow+Condensed:wght@600;700&family=Outfit:wght@400;500;600;700', ...athlet },
+  glas: { name: 'Glas', theme: 'glas', board: 'glas', fonts: 'Montserrat:wght@400;500;600;700', ...glas },
 };
 
 const loaded = new Set();
