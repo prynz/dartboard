@@ -1,3 +1,4 @@
+import { NUM } from './caller/numbers.js';
 import { ORDER, CRICKET, MISS, BOTS, points, label, replay, undo, correct, suggest, checkout, botThrow, moment, apply } from './engine.js';
 import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
@@ -101,8 +102,8 @@ let clipEnd = 0, waiting = 0;
 // Lädt gleich beim Öffnen, damit schon die erste Ansage sitzt. Dekodieren geht auch vor der ersten Berührung.
 function loadClips() {
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!Off) return;
-  for (const k in TAKES) for (let i = 1; i <= TAKES[k]; i++) {
-    const id = `${k}-${i}`; if (id in clips) continue;
+  for (const id of [...Object.keys(TAKES).flatMap(k => Array.from({ length: TAKES[k] }, (_, i) => `${k}-${i + 1}`)), 'numbers']) {
+    if (id in clips) continue;
     clips[id] = null; // lädt gerade
     fetch(`caller/${id}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => new Off(1, 1, 44100).decodeAudioData(b, ok, no)))
@@ -113,17 +114,24 @@ function clipFor(m, mode) {
   if (m.k === 'match') return 'match';
   if (m.k === 'perfect') return m.darts === 9 ? 'nine' : '';
   if (m.k === 'bust') return 'zero';
-  if (!['visit', '100', '140', '180'].includes(m.k) || ['cricket', 'clock', 'bobs'].includes(mode)) return '';
+  if (!['visit', '100', '140', '180'].includes(m.k) || mode === 'cricket' || mode === 'clock') return '';
+  if (mode === 'bobs') return String(m.left);
   return m.score ? String(m.score) : 'zero';
 }
 /** Spielt die Aufnahme und liefert ihre Länge; 0, wenn es keine gibt (dann spricht die Gerätestimme). */
 function playClip(k, force) {
-  const a = sound(force), n = TAKES[k]; if (!a || !n || !force && !store.set.caller) return 0;
-  const i = turn[k] = (turn[k] ?? Math.floor(Math.random() * n)) % n + 1;
-  const b = clips[`${k}-${i}`] || Array.from({ length: n }, (_, j) => clips[`${k}-${j + 1}`]).find(Boolean); if (!b) return 0;
-  hush(); a.clip(b); clipEnd = Date.now() + b.duration * 1000;
-  return b.duration;
+  const a = sound(force), n = TAKES[k]; if (!a || !force && !store.set.caller) return 0;
+  let b, from = 0, len;
+  if (n) {
+    const i = turn[k] = (turn[k] ?? Math.floor(Math.random() * n)) % n + 1;
+    b = clips[`${k}-${i}`] || Array.from({ length: n }, (_, j) => clips[`${k}-${j + 1}`]).find(Boolean); len = b?.duration;
+  } else if (NUM[k]) { b = clips.numbers; [from, len] = NUM[k]; }
+  if (!b) return 0;
+  hush(); a.clip(b, from, len); clipEnd = Date.now() + len * 1000;
+  return len;
 }
+/** Nackte Zahl ansagen, etwa die Restpunkte im Training. */
+const sayNum = n => { if (!playClip(String(n))) say(String(n)); };
 function hush() { clearTimeout(waiting); clipEnd = 0; snd?.stopClip(); try { speechSynthesis.cancel(); } catch {} snd?.speaking(false); }
 function say(text, force) {
   if (!force && !(store.set.on && store.set.caller)) return;
@@ -540,7 +548,7 @@ function trainSheet() {
     : [...new Set(T.res[0].list)].map(n => { const a = T.tries.filter(x => x.n === n); return `<div class="goalr"><span>Double ${n}</span><b>${a.filter(x => x.d.n === n && x.d.m === 2).length}/${a.length}</b></div>`; }).join('')}</div>
   <div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button><button class="btn go" data-a="trained">${t('cSave')}</button></div></div></div>`;
 }
-const callTarget = () => { if (T.phase === 'throw' && T.rem && !T.darts.length) say(String(T.rem)); };
+const callTarget = () => { if (T.phase === 'throw' && T.rem && !T.darts.length) sayNum(T.rem); };
 function trainDart(x) {
   if (T.phase !== 'throw') return;
   store.coach.run.ev.push(x); feel(x); render();

@@ -110,9 +110,9 @@ export class Sound {
     this.amb.g.gain.setTargetAtTime(vol * .2, now, .6);
   }
   /** Aufgenommene Ansage, Atmosphäre weicht solange zurück. */
-  clip(buffer) {
+  clip(buffer, from = 0, len = buffer.duration) {
     const s = this.talk = this.ctx.createBufferSource(), g = this.ctx.createGain();
-    s.buffer = buffer; g.gain.value = 1.3; s.connect(g).connect(this.master); s.start();
+    s.buffer = buffer; g.gain.value = 1.3; s.connect(g).connect(this.master); s.start(0, from, len);
     this.speaking(true); s.onended = () => { if (this.talk === s) { this.talk = null; this.speaking(false); } };
   }
   stopClip() { const s = this.talk; this.talk = null; s?.stop(); }
