@@ -55,6 +55,7 @@ const num = (x, k = 1) => Number.isFinite(x) ? x.toLocaleString(li() ? 'en-GB' :
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const ICON = {
   tv: 'M3 5h18v12H3zM8 21h8', trophy: 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 15v5M8 20h8',
+  go: 'M8 5l11 7-11 7z', flame: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1.500-2 0-5 2-9.500z', gear: 'M10.3 5.2L10.4 2.3L13.6 2.3L13.7 5.2L15.6 6.0L17.7 4.1L19.9 6.3L18.0 8.4L18.8 10.3L21.7 10.4L21.7 13.6L18.8 13.7L18.0 15.6L19.9 17.7L17.7 19.9L15.6 18.0L13.7 18.8L13.6 21.7L10.4 21.7L10.3 18.8L8.4 18.0L6.3 19.9L4.1 17.7L6.0 15.6L5.2 13.7L2.3 13.6L2.3 10.4L5.2 10.3L6.0 8.4L4.1 6.3L6.3 4.1L8.4 6.0ZM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
   back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
   play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
@@ -359,7 +360,10 @@ const who4 = ps => ps.map(p => esc(p.name)).join(', ');
 const lookKit = () => {
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
   return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
-    state: run && (S = replay(run.cfg, run.ev)), score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
+    state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
+    days: () => week(coachData().sessions.map(r => r.id), Date.now()), streak: () => streak(coachData().sessions.map(r => r.id), Date.now()),
+    goal: () => t('cMin', store.coach.min), cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
+    score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
 function homeView() {
@@ -534,7 +538,7 @@ function personView() {
 const peopleView = () => sub('people', t('people'), `${store.people.length > 1 ? `<div class="rows">${store.people.map((p, i) => i ? `<button class="row" data-a="person" data-v="${i}">${ava(p.name, p.color)}<span><b>${esc(p.name)}</b>${p.nick ? `<small>${esc(p.nick)}</small>` : ''}</span>${icon('fwd')}</button>` : '').join('')}</div>` : `<p class="dim">${t('addPeople')}</p>`}`,
   `<div class="foot"><button class="btn go w" data-a="person" data-v="${store.people.length}">${icon('plus')}${t('newPlayer')}</button></div>`);
 const lookView = () => sub('look', t('look'), `
-  <h2 style="margin-top:8px">${t('lookT')}</h2>${seg('look', '', store.look, Object.entries(LOOKS).map(([k, x]) => [k, x.name]))}<p class="dim sm" style="margin-top:8px">${t('lookH')}</p>
+  <h2 style="margin-top:8px">${t('lookT')}</h2><div class="chips" style="margin-top:0">${Object.entries(LOOKS).map(([k, x]) => `<button data-a="look" data-v='"${k}"' aria-pressed="${k === store.look}">${x.name}</button>`).join('')}</div><p class="dim sm" style="margin-top:8px">${t('lookH')}</p>
   <h2>${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
   <p class="dim sm" style="margin-top:10px">${t('clearHint')}</p>
   <h2>${t('app')}</h2><div class="pick">${Object.entries(THEMES).map(([k, x]) => `<button data-a="pref" data-k="theme" data-v='"${k}"' aria-pressed="${store.set.theme === k}"><div class="sw1" style="background:${x.bg};color:${x.ink}"><b>501</b><span><i style="background:${x.up2}"></i><i style="background:${x.acc}"></i><i style="background:${x.good}"></i></span></div>${x.name[li()]}</button>`).join('')}</div>
