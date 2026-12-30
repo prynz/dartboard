@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, checkout, points, label, undo, correct, botThrow, apply, MISS, BOTS, CRICKET } from './engine.js';
+import { replay, checkout, points, label, undo, correct, botThrow, apply, MISS, BOTS, moment } from './engine.js';
 
 const D = t => t === '0' ? MISS : t === 'Bull' ? { n: 25, m: 2 } : t === '25' ? { n: 25, m: 1 }
   : /^[DT]/.test(t) ? { n: +t.slice(1), m: t[0] === 'D' ? 2 : 3 } : { n: +t, m: 1 };
@@ -126,4 +126,25 @@ test('Bots beenden jeden Modus; Spielstärke steigt', () => {
     }
     const avg = p / d * 3; console.log('Bot', b.level, avg.toFixed(1)); assert.ok(avg > prev); prev = avg;
   }
+});
+
+test('Momente: 180, 9-Darter, Leg, Bust, Shanghai, 9 Marks', () => {
+  const k = (cfg, str) => moment(play(cfg, str));
+  const x1 = { mode: 'x01' };
+  assert.equal(moment(x({}, 'T20 T20')), null);
+  assert.equal(k(x1, 'T20 T20 T20').k, '180');
+  assert.equal(k(x1, 'T20 T20 T20').nineOn, false);
+  const run = 'T20 T20 T20 / 1 1 1 / T20 T20 T20';
+  assert.equal(k(x1, run).nineOn, true);
+  const nine = k(x1, run + ' / 1 1 1 / T20 T19 D12');
+  assert.equal(nine.k, 'perfect'); assert.equal(nine.darts, 9); assert.equal(nine.finish, 141);
+  assert.equal(k({ ...x1, start: 40 }, 'D20').k, 'match');
+  assert.equal(k({ ...x1, start: 40, legs: 2 }, 'D20').k, 'leg');
+  assert.equal(k({ ...x1, start: 40 }, 'T20').k, 'bust');
+  assert.equal(k({ mode: 'shanghai' }, 'T1 1 D1').k, 'shanghai');
+  assert.equal(k({ mode: 'cricket' }, 'T20 T19 T18').k, 'marks9');
+});
+test('Lieblings-Double wird bevorzugt, Weg bleibt gültig', () => {
+  assert.equal(checkout(52, 3, 'double', 16).at(-1).n, 16);
+  for (let r = 2; r <= 170; r++) { const c = checkout(r, 3, 'double', 16); if (c) assert.equal(c.reduce((a, d) => a + points(d), 0), r); }
 });

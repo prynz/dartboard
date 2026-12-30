@@ -23,22 +23,22 @@ const setupCost = d => d.n === 25 ? (d.m === 1 ? 4 : 6)
 const lastCost = d => isDouble(d) ? DBL[d.n] ?? 3.6 : setupCost(d);
 const routes = new Map();
 
-/** Günstigster Weg auf 0 mit höchstens `darts` Darts, sonst null. */
-export function checkout(rem, darts = 3, out = 'double') {
-  const best = search(rem, darts, out);
+/** Günstigster Weg auf 0 mit höchstens `darts` Darts, sonst null. `fav`: bevorzugtes Double (0 = keins). */
+export function checkout(rem, darts = 3, out = 'double', fav = 0) {
+  const best = search(rem, darts, out, fav);
   return best && best.path;
 }
-function search(rem, darts, out) {
+function search(rem, darts, out, fav) {
   if (darts < 1 || rem < 1 || rem > darts * 60) return null;
-  const key = rem + '|' + darts + '|' + out;
+  const key = rem + '|' + darts + '|' + out + '|' + fav;
   if (routes.has(key)) return routes.get(key);
   let best = null;
   for (const d of ALL) {
     const left = rem - points(d);
     let c = null;
-    if (left === 0 && canFinish(d, out)) c = { cost: lastCost(d) + 2.5, path: [d] };
+    if (left === 0 && canFinish(d, out)) c = { cost: (isDouble(d) && d.n === fav ? 0 : lastCost(d)) + 2.5, path: [d] };
     else if (left > 0) {
-      const r = search(left, darts - 1, out);
+      const r = search(left, darts - 1, out, fav);
       if (r) c = { cost: r.cost + setupCost(d) + 2.5, path: [d, ...r.path] };
     }
     if (c && (!best || c.cost < best.cost - 1e-9)) best = c;
@@ -243,10 +243,10 @@ export function correct(cfg, events, i, dart) {
 }
 
 /** Empfohlene nächste Darts (für Hinweise und Bots). */
-export function suggest(s) {
+export function suggest(s, fav = 0) {
   if (s.phase !== 'throw') return [];
   const p = s.players[s.cur], left = 3 - s.visit.darts.length, { mode } = s.cfg;
-  if (mode === 'x01') return p.in ? checkout(p.score, left, s.cfg.out) || [] : [];
+  if (mode === 'x01') return p.in ? checkout(p.score, left, s.cfg.out, fav) || [] : [];
   if (mode === 'clock') return [{ n: p.target, m: s.cfg.field === 'any' ? 1 : 2 }];
   if (mode === 'shanghai') return [{ n: p.target, m: [1, 2, 3].find(m => !s.visit.darts.some(d => d.n === p.target && d.m === m)) }];
   if (mode === 'bobs') return [{ n: p.target, m: 2 }];
@@ -256,11 +256,11 @@ export function suggest(s) {
 /* ---------- Bots: Zielpunkt + normalverteilte Streuung auf echten Board-Maßen (mm) ---------- */
 const R = { bull: 6.35, outer: 15.9, t0: 99, t1: 107, d0: 162, d1: 170 };
 export const BOTS = [
-  { level: 1, name: 'Bierdeckel', sigma: 62 },
-  { level: 2, name: 'Stammtisch', sigma: 42 },
-  { level: 3, name: 'Kreisliga', sigma: 29 },
-  { level: 4, name: 'Bundesliga', sigma: 19 },
-  { level: 5, name: 'Bühne', sigma: 11.5 },
+  { level: 1, name: ['Bierdeckel', 'Beer Mat'], sigma: 62 },
+  { level: 2, name: ['Stammtisch', 'Pub Regular'], sigma: 42 },
+  { level: 3, name: ['Kreisliga', 'County'], sigma: 29 },
+  { level: 4, name: ['Bundesliga', 'Premier'], sigma: 19 },
+  { level: 5, name: ['Bühne', 'Main Stage'], sigma: 11.5 },
 ];
 
 export function landing(aim, sigma, rnd = Math.random) {
@@ -299,3 +299,32 @@ export function botAim(s) {
 }
 export const botThrow = (s, rnd) =>
   landing(botAim(s), BOTS[s.players[s.cur].bot - 1].sigma, rnd);
+
+/* ---------- Besondere Momente (für Caller, Publikum und Animation) ---------- */
+const PERFECT = { 301: 6, 501: 9, 701: 12 };
+/** Bewertet die gerade beendete Aufnahme; null, solange sie läuft. */
+export function moment(s) {
+  const e = s.log.at(-1);
+  if (s.phase === 'throw' || !e) return null;
+  const { mode, start } = s.cfg, m = { k: 'visit', score: e.score, left: e.left, p: e.p };
+  const mine = s.log.filter(x => x.p === e.p && x.set === e.set && x.leg === e.leg);
+  const thrown = mine.reduce((a, x) => a + (x.bust ? 3 : x.darts.length), 0);
+  if (mode === 'x01' && !e.bust && e.left === 0) {
+    m.finish = e.score;
+    if (thrown <= PERFECT[start]) return { ...m, k: 'perfect', darts: thrown, over: s.phase === 'over' };
+  }
+  if (s.visit.shanghai) return { ...m, k: 'shanghai' };
+  if (s.phase === 'over') return { ...m, k: s.draw || s.players[s.winner].out ? 'end' : 'match', p: s.winner ?? e.p };
+  if (s.phase === 'legwon') return { ...m, k: s.event };
+  if (e.bust) return { ...m, k: 'bust' };
+  if (s.event === 'out') return { ...m, k: 'out' };
+  if (mode === 'x01') {
+    // 9-Darter noch möglich: zwei Aufnahmen gespielt, Rest auf 3 Darts finishbar
+    m.nineOn = start === 501 && thrown === 6 && !!checkout(e.left, 3, s.cfg.out);
+    if (e.score === 180) return { ...m, k: '180' };
+    if (e.score >= 140) return { ...m, k: '140' };
+    if (e.score >= 100) return { ...m, k: '100' };
+  }
+  if (mode === 'cricket' && e.darts.every(d => d.m === 3 && d.n >= 15) && e.darts.length === 3) return { ...m, k: 'marks9' };
+  return m;
+}

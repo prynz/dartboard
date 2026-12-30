@@ -1,0 +1,578 @@
+import { ORDER, CRICKET, MISS, BOTS, points, label, replay, undo, correct, suggest, checkout, botThrow, moment } from './engine.js';
+import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
+import { L, MODE_TEXT } from './i18n.js';
+import { Sound } from './audio.js';
+
+/* ---------- Daten ---------- */
+const BOT_AVG = [10, 17, 27, 42, 68];
+const NAMES = { x01: 'X01', cricket: 'Cricket', clock: 'Around the Clock', shanghai: 'Shanghai', bobs: "Bob's 27" };
+const KEY = 'wurflinie-v1';
+const MOODS = {
+  calm: { hit: true, caller: true, crowd: false, amb: 0, chant: false },
+  pub: { hit: true, caller: true, crowd: true, amb: .35, chant: false },
+  arena: { hit: true, caller: true, crowd: true, amb: .6, chant: true },
+};
+const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
+const defaults = () => ({
+  values: true, auto: false, view: 'game', sub: null,
+  people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'plum', board: 'lounge', hand: 'right', fav: 0, hint: true, vib: true, on: true, vol: .7, callLang: 'en', ...MOODS.calm },
+  setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
+  game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
+    ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
+  history: [],
+});
+let store = defaults();
+const load = o => {
+  if (!o?.setup) return;
+  const base = defaults();
+  // Stand der ersten Prototyp-Version: nur Namen, keine Profile
+  if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
+  if (!o.people.length) o.people = base.people;
+  store = { ...base, ...o, set: { ...base.set, ...o.set } };
+  if (!THEMES[store.set.theme]) store.set.theme = 'plum';
+  if (!BOARDS[store.set.board]) store.set.board = 'lounge';
+};
+try { load(JSON.parse(localStorage.getItem(KEY))); } catch {}
+load(window.claude?.hot?.data);
+try { window.claude?.hot?.snapshot(() => store); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+
+const app = document.getElementById('app'), fx = document.getElementById('fx');
+const li = () => store.set.lang === 'en' ? 1 : 0;
+const t = (k, ...a) => L[k][li()].replace(/\{(\d)\}/g, (_, i) => a[i]);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const num = (x, k = 1) => Number.isFinite(x) ? x.toLocaleString(li() ? 'en-GB' : 'de-DE', { minimumFractionDigits: k, maximumFractionDigits: k }) : '–';
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const ICON = {
+  back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
+  play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
+  look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
+  flow: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', people: 'M9 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20c0-4 3-5.500 6.500-5.500s6.500 1.500 6.500 5.500M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.800c2.500.7 3.500 2.500 3.500 5.200', data: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', edit: 'M4 20l1-5L16 4l4 4L9 19z', bot: 'M5 9h14v10H5zM12 9V5M9 14h.01M15 14h.01',
+  cricket: 'M6 18L18 6M6 6l12 12M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19', clock: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 3M21 5v7h-7',
+};
+const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+
+const person = n => store.people.find(p => p.name === n);
+/** Farben im Spiel: Profilfarbe, sonst die nächste freie. */
+function colorsOf(players) {
+  const used = players.map(p => !p.bot && person(p.name)?.color);
+  return players.map((p, i) => {
+    if (used[i] && used.indexOf(used[i]) === i) return used[i];
+    return used[i] = COLORS.find(c => !used.includes(c)) || COLORS[i % COLORS.length];
+  });
+}
+const ava = (n, c, cls = '') => `<span class="ava ${cls}" style="--c:${c}">${esc([...n][0]?.toUpperCase() || '?')}</span>`;
+
+/* ---------- Klang ---------- */
+let snd = null, lastSay = 0;
+const sound = force => (force || store.set.on) && snd;
+function wake() { // Browser erlauben Ton erst nach einer Berührung
+  try {
+    snd ??= new Sound(new (window.AudioContext || window.webkitAudioContext)());
+    if (snd.ctx.state === 'suspended') snd.ctx.resume();
+    snd.volume(store.set.vol);
+  } catch { snd = null; }
+}
+function ambience() {
+  if (!snd) return;
+  const s = store.set, live = store.view === 'game' && S?.phase !== 'over' && !document.hidden;
+  snd.ambience(s.on && live ? s.amb : 0);
+}
+function hush() { try { speechSynthesis.cancel(); } catch {} snd?.speaking(false); }
+function say(text, force) {
+  if (!force && !(store.set.on && store.set.caller)) return;
+  try {
+    const en = store.set.callLang === 'en', u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    u.lang = en ? 'en-GB' : 'de-DE';
+    const v = vs.find(x => x.lang.replace('_', '-') === u.lang) || vs.find(x => x.lang.startsWith(en ? 'en' : 'de'));
+    if (v) u.voice = v;
+    u.rate = 1; u.pitch = .85; u.volume = store.set.vol;
+    u.onstart = () => snd?.speaking(true); u.onend = u.onerror = () => snd?.speaking(false);
+    if (Date.now() - lastSay > 1200 || force) speechSynthesis.cancel();
+    lastSay = Date.now(); speechSynthesis.speak(u);
+  } catch {}
+}
+const callName = (p, full) => { const q = !p.bot && person(p.name); return p.name + (full && q?.nick ? `, ${q.nick}` : ''); };
+function callFor(m, p, mode) {
+  const en = store.set.callLang === 'en', n = callName(p);
+  switch (m.k) {
+    case 'perfect': return m.darts === 9 ? (en ? `Nine darter! ${n}! Unbelievable!` : `Neun-Darter! ${n}! Unglaublich!`) : (en ? `Perfect leg, ${n}!` : `Perfektes Leg, ${n}!`);
+    case 'match': return en ? `Game shot, and the match, ${callName(p, 1)}!` : `Game Shot, und das Match geht an ${callName(p, 1)}!`;
+    case 'set': return en ? `Game shot, and the set, ${n}!` : `Game Shot, Set für ${n}!`;
+    case 'leg': return en ? `Game shot, and the leg, ${n}!` : `Game Shot, Leg für ${n}!`;
+    case 'shanghai': return 'Shanghai!';
+    case 'marks9': return en ? 'Nine marks!' : 'Neun Marks!';
+    case '180': return en ? 'One hundred and eighty!' : 'Einhundertachtzig!';
+    case 'bust': return en ? 'No score' : 'Bust';
+    case 'end': case 'out': return '';
+  }
+  if (mode === 'cricket' || mode === 'clock') return '';
+  if (mode === 'bobs') return String(m.left);
+  return m.score ? String(m.score) + (m.score >= 140 ? '!' : '') : en ? 'No score' : 'Keine Punkte';
+}
+/** Caller, Publikum und Animation zu einer beendeten Aufnahme. */
+function react(m, p, mode, force) {
+  const s = store.set, a = sound(force), crowd = a && (force || s.crowd);
+  const lvl = { perfect: 4, match: 3, 180: 3, shanghai: 3, marks9: 3, set: 2, leg: 2, 140: 1 }[m.k] || 0;
+  if (crowd && lvl) a.cheer(lvl);
+  if (crowd && (m.k === 'bust' || m.k === 'out')) a.groan();
+  if (a && lvl > 2 && (force ? m.k === 'perfect' : s.chant)) a.chant(a.ctx.currentTime + 1.6, .035);
+  const c = callFor(m, p, mode); if (c) say(c, force);
+  const big = { 180: '180', perfect: m.darts === 9 ? '9-Darter' : t('perfLeg'), shanghai: 'Shanghai', marks9: t('marks9') }[m.k] || (m.finish >= 100 ? String(m.finish) : '');
+  if (big) celebrate(big, m.finish >= 100 && m.k !== 'perfect' ? `${t('hf')}, ${p.name}` : p.name, m.k === 'perfect' ? 2800 : 1200);
+}
+const later = [];
+setInterval(() => { // gelegentlicher leiser Gesang
+  if (store.set.on && store.set.chant && snd && store.view === 'game' && S?.phase !== 'over' && !document.hidden && Math.random() < .3) snd.chant(undefined, .014);
+}, 25000);
+document.addEventListener('visibilitychange', () => { ambience(); if (document.hidden) hush(); });
+
+/* ---------- Effekte ---------- */
+const spawn = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; fx.append(e); return e; };
+function ripple(x, y) {
+  if (calm.matches) return;
+  const e = spawn('rip', ''); e.style.left = x + 'px'; e.style.top = y + 'px';
+  e.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => e.remove();
+}
+function toast(text) {
+  fx.querySelectorAll('.toast').forEach(e => e.remove());
+  const e = spawn('toast', esc(text)); setTimeout(() => e.remove(), 1900);
+  if (!calm.matches) e.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'ease-out' });
+}
+function celebrate(big, small, ms) {
+  fx.querySelectorAll('.cele').forEach(e => e.remove());
+  const w = Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, p = q => `${500 + 500 * Math.sin(q)} ${500 - 500 * Math.cos(q)}`; return `M500 500L${p(a - .157)}L${p(a + .157)}Z`; }).join('');
+  const e = spawn('cele', `<svg viewBox="0 0 1000 1000"><path d="${w}"/></svg><b class="${big.length > 4 ? 'long' : ''}">${esc(big)}</b><span>${esc(small)}</span>`);
+  setTimeout(() => e.remove(), ms);
+  if (calm.matches) return;
+  e.animate([{ opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+  e.querySelector('svg').animate([{ transform: 'rotate(0)' }, { transform: 'rotate(18deg)' }], { duration: ms });
+  e.querySelector('b').animate([{ transform: 'scale(.6)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+}
+let counts = [];
+function countUp(old) { // Punktestand läuft weich auf den neuen Wert
+  if (calm.matches) return;
+  app.querySelectorAll('.card strong').forEach((el, i) => {
+    const a = +old[i], b = +el.textContent; if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return;
+    const t0 = performance.now(), job = { on: true }; counts.push(job); el.textContent = a;
+    const step = now => { if (!job.on) return; const k = Math.min(1, (now - t0) / 320); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------- Dartscheibe ---------- */
+// Zwei Geometrien: Werte-Ansicht mit breiten Ringen bis an den Rand, klassische Ansicht mit Zahlenkranz.
+const GEO = { values: { b: 50, o: 108, t0: 214, t1: 302, d0: 412, d1: 497 }, classic: { b: 32, o: 74, t0: 232, t1: 288, d0: 378, d1: 432 } };
+const geo = () => store.values ? GEO.values : GEO.classic;
+const at = (r, a) => [(500 + r * Math.sin(a)).toFixed(1), (500 - r * Math.cos(a)).toFixed(1)];
+const ring = (i, r0, r1) => {
+  const a = (i - .5) * Math.PI / 10, b = (i + .5) * Math.PI / 10;
+  return `M${at(r0, a)}L${at(r1, a)}A${r1} ${r1} 0 0 1 ${at(r1, b)}L${at(r0, b)}A${r0} ${r0} 0 0 0 ${at(r0, a)}Z`;
+};
+const circ = r => `M${500 - r} 500a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+function segPath(g, x) {
+  if (x.n === 25) return x.m === 2 ? circ(g.b) : circ(g.o) + circ(g.b);
+  const i = ORDER.indexOf(x.n);
+  return x.m === 3 ? ring(i, g.t0, g.t1) : x.m === 2 ? ring(i, g.d0, g.d1) : ring(i, g.o, g.t0) + ring(i, g.t1, g.d0);
+}
+const outline = (g, x) => { const p = segPath(g, x); return `<path class="ol" stroke="#000" stroke-width="17" d="${p}"/><path class="ol" stroke="#fff" stroke-width="8" d="${p}"/>`; };
+function boardSVG({ id = store.set.board, g, values, aim, active, fill, cls = '', attrs = '' }) {
+  const b = BOARDS[id], ik = Object.fromEntries(['s', 'd', 't', 'b'].map(k => [k, inks(b, k)]));
+  let segs = '', txt = '';
+  const put = (x, k, i, spots) => {
+    const off = active && !active(x) ? 'off' : '';
+    segs += `<path class="${off}" data-l="${label(x)}" fill="${fill ? fill(x) : b[k][i]}" fill-rule="evenodd" d="${segPath(g, x)}"/>`;
+    if (values) for (const [r, a, size] of spots) { const [px, py] = at(r, a); txt += `<text class="${off}" x="${px}" y="${py}" fill="${ik[k][i]}" style="font-size:${size}px">${points(x)}</text>`; }
+  };
+  ORDER.forEach((n, i) => {
+    const a = i * Math.PI / 10, c = i % 2;
+    put({ n, m: 1 }, 's', c, [[(g.t1 + g.d0) / 2, a, 62], [(g.o + g.t0) / 2 + 20, a, 36]]);
+    put({ n, m: 3 }, 't', c, [[(g.t0 + g.t1) / 2, a, 48]]);
+    put({ n, m: 2 }, 'd', c, [[(g.d0 + g.d1) / 2, a, 60]]);
+    if (!values) { const [x, y] = at(466, a); txt += `<text x="${x}" y="${y}" fill="${fill ? 'var(--ink)' : inkOn(b.rim)}" style="font-size:56px">${n}</text>`; }
+  });
+  put({ n: 25, m: 1 }, 'b', 1, [[(g.b + g.o) / 2, 0, 40]]);
+  put({ n: 25, m: 2 }, 'b', 0, [[0, 0, 50]]);
+  return `<svg class="board ${cls}" viewBox="0 0 1000 1000" ${attrs}><circle cx="500" cy="500" r="499" fill="${fill ? 'none' : b.rim}"/><g stroke="${fill ? 'var(--bg)' : b.line}" stroke-width="3">${segs}</g>${aim ? outline(g, aim) : ''}<g class="hot"></g>${txt}</svg>`;
+}
+function hitTest(svg, e) {
+  const b = svg.getBoundingClientRect(), k = 1000 / b.width, g = geo();
+  const x = (e.clientX - b.left) * k - 500, y = 500 - (e.clientY - b.top) * k, r = Math.hypot(x, y);
+  if (r > g.d1 + (store.values ? 25 : 60)) return null; // knapp daneben getippt gilt noch als Double
+  if (r <= g.b) return { n: 25, m: 2 };
+  if (r <= g.o) return { n: 25, m: 1 };
+  const n = ORDER[Math.round(Math.atan2(x, y) / Math.PI * 10 + 20) % 20];
+  return { n, m: r >= g.d0 ? 2 : r >= g.t0 && r <= g.t1 ? 3 : 1 };
+}
+const spoken = x => !x.n ? 'Miss' : x.n === 25 ? (x.m === 2 ? 'Bull' : 'Single Bull') : ['', 'Single', 'Double', 'Triple'][x.m] + ' ' + x.n;
+
+/* ---------- Spielansicht ---------- */
+let S = null, edit = null, sheet = true, timer = 0, cursor = null, ui = {};
+const title = c => c.mode === 'x01' ? String(c.start) : c.mode === 'cricket' && c.cut ? 'Cut Throat' : NAMES[c.mode];
+function afterThrow() {
+  sheet = true; render();
+  const m = moment(S); if (m) react(m, S.players[m.p], S.cfg.mode);
+}
+function dartIn(x) {
+  const g = store.game;
+  if (edit !== null) { g.ev = correct(g.cfg, g.ev, edit, x); edit = null; }
+  else if (S.phase === 'throw') g.ev.push(x);
+  else return;
+  if (store.set.vib) try { navigator.vibrate?.(x.m > 1 ? [10, 30, 14] : 12); } catch {}
+  if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss();
+  afterThrow();
+}
+function next() {
+  edit = null; store.game.ev.push('next'); render();
+  const p = S.players[S.cur];
+  if (S.cfg.mode === 'x01' && p.in && checkout(p.score, 3, S.cfg.out)) say(store.set.callLang === 'en' ? `${callName(p)}, you require ${p.score}` : `${callName(p)}, Rest ${p.score}`);
+}
+function archive() { // Fertiges Spiel genau einmal in den Verlauf; nach Rückgängig wieder heraus
+  const g = store.game;
+  if (S.phase === 'over' && !g.id) { g.id = Date.now(); store.history.unshift({ id: g.id, cfg: g.cfg, ev: g.ev.slice() }); store.history.length = Math.min(store.history.length, 60); }
+  else if (S.phase !== 'over' && g.id) { store.history = store.history.filter(h => h.id !== g.id); delete g.id; }
+}
+function schedule() {
+  clearTimeout(timer);
+  if (store.view !== 'game' || edit !== null || ui.ask) return;
+  const bot = S.players[S.cur].bot;
+  if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
+  else if (S.phase === 'next' && (bot || store.auto)) timer = setTimeout(next, 1800);
+}
+const roundInfo = () => {
+  const c = S.cfg, p = S.players[S.cur], parts = c.demo ? [t('example')] : [], total = c.mode === 'bobs' ? 21 : c.rounds;
+  if (c.mode === 'shanghai' || c.mode === 'bobs') parts.push(t('round', Math.min(p.visits + (S.phase === 'throw' ? 1 : 0), total), total));
+  else { if (c.sets > 1) parts.push(t('set', S.set + 1)); parts.push(c.legs > 1 || c.sets > 1 ? t('legOf', S.leg + (S.phase === 'throw' || S.phase === 'next' ? 1 : 0) || 1, c.legs) : t('oneLeg')); }
+  return parts.join(' · ');
+};
+const tgt = n => n === 25 ? 'Bull' : n;
+function cardSub(p) {
+  const c = S.cfg, won = c.sets > 1 ? `${p.sets} S ${p.legs} L` : c.legs > 1 ? `${p.legs} Legs` : '';
+  const main = c.mode === 'x01' ? (p.in ? 'Ø ' + num(p.st.pts / p.st.darts * 3) : t('needD')) : c.mode === 'cricket' ? 'MPR ' + num(p.st.marks / p.st.darts * 3, 2) : p.out ? t('gone') : c.mode === 'clock' ? t('nextUp') : t('target', (c.mode === 'bobs' && p.target < 25 ? 'D' : '') + tgt(p.target));
+  return [main, won].filter(Boolean).join(' · ');
+}
+const mark = k => k ? `<svg data-key="m${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5${k > 1 ? 'M5 5l14 14' : ''}"/>${k > 2 ? '<circle cx="12" cy="12" r="10"/>' : ''}</svg>` : '';
+const cricketTable = cs => `<div class="crick"><span class="h"></span>${CRICKET.map(n => `<span class="h">${tgt(n)}</span>`).join('')}${S.players.map((p, i) =>
+  `<span class="who"><em>${esc(p.name)}</em></span>${CRICKET.map(n => `<span role="img" aria-label="${p.marks[n]} Marks" style="--c:${cs[i]}" class="${S.players.every(q => q.marks[n] > 2) ? 'dead' : ''}">${mark(p.marks[n])}</span>`).join('')}`).join('')}</div>`;
+function message(sug) {
+  const p = S.players[S.cur], l = 3 - S.visit.darts.length;
+  if (edit !== null) return ['bad', t('mEdit', edit + 1)];
+  if (S.event === 'bust') return ['bad', t('mBust', p.score)];
+  if (S.event === 'out') return ['bad', t('mOut', esc(p.name))];
+  if (S.event === 'set') return ['good', t('mSet', esc(p.name))];
+  if (S.event === 'leg') return ['good', t('mLeg', esc(p.name))];
+  if (S.phase === 'next') return ['', t('mPull')];
+  if (S.phase === 'throw') {
+    if (p.bot) return ['', t('mBot', esc(p.name))];
+    if (S.cfg.mode === 'x01' && sug.length) {
+      const nine = S.cfg.start === 501 && S.log.filter(x => x.p === S.cur && x.set === S.set && x.leg === S.leg).length === 2 && l === 3;
+      return ['good', t(nine ? 'mNine' : 'mCheck', sug.map(label).join(', '))];
+    }
+    if (S.cfg.mode === 'x01' && !p.in) return ['', t('mIn')];
+  }
+  return ['', l === 1 ? t('mLeft1') : t('mLeft', l)];
+}
+function gameView() {
+  const p = S.players[S.cur], v = S.visit, c = S.cfg, n = v.darts.length, cs = colorsOf(S.players), set = store.set;
+  const sug = p.bot || (c.mode === 'x01' && !set.hint) ? [] : suggest(S, person(p.name) === store.people[0] ? set.fav : 0);
+  const [mc, mt] = message(sug);
+  const free = edit !== null || (S.phase === 'throw' && !p.bot);
+  const active = c.mode === 'x01' ? null : c.mode === 'cricket' ? x => CRICKET.includes(x.n) && S.players.some(q => q.marks[x.n] < 3)
+    : c.mode === 'bobs' || c.field === 'double' && c.mode === 'clock' ? x => x.n === p.target && x.m === 2 : x => x.n === p.target;
+  let after = (S.cur + 1) % S.players.length; while (S.players[after].out && after !== S.cur) after = (after + 1) % S.players.length;
+  const main = S.phase === 'throw' ? (p.bot ? t('botThrows') : t('dartOf', n + 1)) : S.phase === 'over' ? t('result') : S.phase === 'legwon' ? t('nextLeg') : S.players.length > 1 ? t('next', esc(S.players[after].name)) : t('nextVisit');
+  return `<div class="view" data-key="game" style="--c:${cs[S.cur]}">
+  <div class="top"><button class="ico" data-a="home" aria-label="${t('back')}">${icon('back')}</button>
+    <div><b>${title(c)}${c.mode === 'x01' ? ' ' + { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] : ''}</b><small class="dim">${roundInfo()}</small></div>
+    <button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${set.on}" aria-label="${t('sound')}">${icon(set.on ? 'sound' : 'mute')}</button>
+    <button class="sw" role="switch" data-a="values" aria-checked="${store.values}">${t('values')}<i></i></button></div>
+  <div class="cards">${S.players.map((q, i) => `<div class="card${i === S.cur ? ' cur' : ''}${q.out ? ' gone' : ''}" style="--c:${cs[i]}"><div class="nm">${esc(q.name)}</div><strong>${c.mode === 'clock' ? tgt(q.target) : q.score}</strong><div class="subl">${cardSub(q)}</div></div>`).join('')}</div>
+  ${c.mode === 'cricket' ? cricketTable(cs) : ''}
+  <div class="visit">${[0, 1, 2].map(i => {
+    const x = v.darts[i], g = c.mode === 'x01' && sug[i - n];
+    if (x) return `<button data-key="d${i}${label(x)}" class="slot set${edit === i ? ' edit' : ''}" data-a="edit" data-v="${i}" ${p.bot ? 'disabled style="opacity:1"' : ''} aria-label="Dart ${i + 1}: ${spoken(x)}, ${t('fix')}"><b>${x.n ? label(x) : 'Miss'}</b><small>${points(x)}</small></button>`;
+    return `<div data-key="e${i}" class="slot${i === n && S.phase === 'throw' ? ' now' : ''}${g ? ' ghost' : ''}"><b>${g ? label(g) : ''}</b><small>${g ? t('tip') : 'Dart ' + (i + 1)}</small></div>`;
+  }).join('')}<div class="slot sum"><b>${v.bust ? 0 : c.mode === 'clock' ? '+' + v.score : v.score}</b><small>${t(c.mode === 'clock' ? 'hits' : 'visit')}</small></div></div>
+  <div class="msg ${mc}" role="status">${mt}</div>
+  <div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim: edit === null && c.mode === 'x01' ? sug[0] : null, cls: free ? '' : 'lock', attrs: `id="board" tabindex="0" role="application" aria-label="${t('board')}"` })}<div id="loupe" hidden></div></div>
+  <div class="act${set.hand === 'left' ? ' l' : ''}"><button class="btn" data-a="undo" aria-label="${t('undo')}" ${store.game.ev.length ? '' : 'disabled'}>${icon('undo')}</button>
+    <button class="btn" data-a="miss" ${free ? '' : 'disabled'}>Miss 0</button>
+    <button class="btn go" data-a="${S.phase === 'over' ? 'result' : 'next'}" ${S.phase === 'throw' || edit !== null ? 'disabled' : ''}>${main}</button></div>
+  </div>${S.phase === 'over' && sheet && edit === null ? resultSheet() : ''}`;
+}
+function rowsFor(s) {
+  const r = [], m = s.cfg.mode, st = f => s.players.map(p => f(p.st, p));
+  if (s.cfg.sets > 1) r.push(['Sets', st((_, p) => p.sets)]);
+  else if (s.cfg.legs > 1) r.push(['Legs', st((_, p) => p.legs)]);
+  if (m === 'x01') r.push([t('sAvg'), st(x => num(x.pts / x.darts * 3))], [t('sF9'), st(x => num(x.f9p / x.f9d * 3))], ...(s.cfg.out === 'double' ? [[t('sCo'), st(x => x.coTry ? `${x.coHit}/${x.coTry}` : '–')]] : []), [t('sHf'), st(x => x.hiFin || '–')], [t('sBest'), st(x => x.hiVisit)], ['100+ / 140+ / 180', st(x => `${x.s100} / ${x.s140} / ${x.s180}`)]);
+  else if (m === 'cricket') r.push([t('sPts'), st((_, p) => p.score)], [t('sMpr'), st(x => num(x.marks / x.darts * 3, 2))]);
+  else r.push([t(m === 'clock' ? 'sNum' : 'sPts'), st((_, p) => p.score)], [t('sRate'), st(x => num(x.target / x.darts * 100, 0) + ' %')]);
+  r.push([t('sDarts'), st(x => x.darts)]);
+  return r;
+}
+const statTable = s => `<div style="overflow-x:auto"><table><tr><th></th>${s.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${rowsFor(s).map(([k, vs]) => `<tr><td>${k}</td>${vs.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const headline = s => s.draw ? t('draw') : s.players.length === 1 ? t(s.players[0].out ? 'out1' : 'done1') : t(s.visit.shanghai ? 'shang' : 'wins', esc(s.players[s.winner].name));
+const resultSheet = () => `<div class="sheet" data-key="result"><div role="dialog" aria-label="${t('result')}"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button><button class="btn go" data-a="rematch">${t('rematch')}</button></div><button class="btn w" style="margin-top:8px" data-a="home">${t('overview')}</button></div></div>`;
+
+/* ---------- Bausteine ---------- */
+const seg = (act, k, cur, opts) => { const i = opts.findIndex(o => o[0] === cur); return `<div class="segc${i < 0 ? ' no' : ''}" style="--n:${opts.length};--i:${Math.max(0, i)}">${opts.map(([v, x]) => `<button data-a="${act}" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${cur === v}">${x}</button>`).join('')}</div>`; };
+const optRow = (x, hint, ctl) => `<div class="row wrap"><span><b>${x}</b>${hint ? `<small>${hint}</small>` : ''}</span>${ctl}</div>`;
+const flag = (act, k, on, x, hint) => `<button class="row sw" role="switch" data-a="${act}" data-v="${k}" aria-checked="${on}"><span><b>${x}</b>${hint ? `<small>${hint}</small>` : ''}</span><i></i></button>`;
+const link = (act, v, ic, x, val) => `<button class="row" data-a="${act}" data-v="${v}"><span class="tile">${icon(ic)}</span><span><b>${x}</b></span>${val ? `<span class="val">${val}</span>` : ''}${icon('fwd')}</button>`;
+const TABS = [['home', 'play', 'play'], ['stats', 'stats', 'stats'], ['profile', 'profile', 'profile']];
+const tabs = v => `<nav>${TABS.map(([k, ic, x]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${icon(ic)}${t(x)}</button>`).join('')}</nav>`;
+const page = (key, body) => `<div class="view" data-key="${key}"><div class="page">${body}</div>${tabs(key)}</div>`;
+const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button><h1>${head}</h1></div><div class="page">${body}</div>${foot}</div>`;
+
+/* ---------- Spielen ---------- */
+const TILE = { x01: '501', cricket: icon('cricket'), clock: icon('clock'), shanghai: 'S·D·T', bobs: '27' };
+const who4 = ps => ps.map(p => esc(p.name)).join(', ');
+function homeView() {
+  const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over', c = store.setup;
+  const modes = ks => `<div class="rows modes">${ks.map(k => `<button class="row" data-a="mode" data-v="${k}"><span class="tile"${k === 'shanghai' ? ' style="font-size:19px"' : ''}>${TILE[k]}</span><span><b>${NAMES[k]}</b><small>${MODE_TEXT[k][0][li()]}</small></span>${icon('fwd')}</button>`).join('')}</div>`;
+  return page('home', `<div class="head"><h1>${t('hello', esc(store.people[0].name))}</h1><button data-a="profile" aria-label="${t('profile')}">${ava(store.people[0].name, store.people[0].color)}</button></div>
+  ${run ? `<button class="card0" data-a="resume"><span><b>${t('resume', title(g.cfg))}</b><small>${who4(g.cfg.players)}</small></span>${icon('fwd')}</button>`
+    : c.players.length ? `<button class="card0" data-a="start"><span><b>${t('again')}</b><small>${title(c)} · ${who4(c.players)}</small></span>${icon('fwd')}</button>` : ''}
+  <h2>${t('match')}</h2>${modes(['x01', 'cricket'])}<h2>${t('training')}</h2>${modes(['clock', 'shanghai', 'bobs'])}`);
+}
+function setupView() {
+  const c = store.setup, m = c.mode, S1 = (k, o) => seg('opt', k, c[k], o), nums = a => a.map(n => [n, n]);
+  const legs = optRow(t('legs'), '', S1('legs', nums([1, 2, 3, 5]))), sets = optRow(t('sets'), '', S1('sets', nums([1, 2, 3])));
+  const main = { x01: optRow(t('start'), '', S1('start', nums([101, 301, 501, 701]))) + legs, cricket: optRow(t('scoring'), '', S1('cut', [[false, 'Standard'], [true, 'Cut Throat']])) + legs,
+    clock: optRow(t('targets'), '', S1('field', [['any', t('anyField')], ['double', t('onlyD')]])) + legs, shanghai: optRow(t('rounds'), '', S1('rounds', nums([7, 10, 20]))), bobs: '' }[m];
+  const extra = { x01: optRow(t('in'), '', S1('in', [['single', 'Straight In'], ['double', 'Double In']])) + optRow(t('out'), '', S1('out', [['single', 'Single'], ['double', 'Double'], ['master', 'Master']])) + sets, cricket: sets, clock: sets }[m];
+  const cs = colorsOf(c.players), rest = store.people.filter(p => !c.players.some(q => q.name === p.name));
+  const sum = m === 'x01' ? [c.in === 'double' ? 'Double In' : 'Straight In', { single: 'Single Out', double: 'Double Out', master: 'Master Out' }[c.out]].join(', ') : '';
+  return sub('setup-' + m, NAMES[m], `
+  <h2 style="margin-top:8px">${t('players')}</h2>
+  ${c.players.length ? `<div class="rows">${c.players.map((p, i) => `<div class="row" data-key="p-${esc(p.name)}">${ava(p.name, cs[i], 's')}<span><b>${esc(p.name)}</b>${p.bot ? `<small>Bot, Ø ${BOT_AVG[p.bot - 1]}</small>` : ''}</span>${i ? `<button class="ico" data-a="up" data-v="${i}" aria-label="${t('up', esc(p.name))}">${icon('up')}</button>` : ''}<button class="ico" data-a="rm" data-v="${i}" aria-label="${t('remove', esc(p.name))}">${icon('x')}</button></div>`).join('')}</div>${c.players.length > 1 ? `<p class="dim sm" style="margin-top:8px">${t('playersHint')}</p>` : ''}` : `<p class="dim">${t('none')}</p>`}
+  ${c.players.length > 7 ? `<p class="dim sm">${t('max8')}</p>` : `<div class="chips">${rest.map(p => `<button data-a="join" data-v="${esc(p.name)}">${ava(p.name, p.color, 's')}${esc(p.name)}</button>`).join('')}
+    <button data-a="panel" data-v="new" aria-pressed="${ui.panel === 'new'}">${icon('plus')}${t('newPlayer')}</button><button data-a="panel" data-v="bot" aria-pressed="${ui.panel === 'bot'}">${icon('bot')}${t('bot')}</button></div>
+    ${ui.panel === 'new' ? `<form class="add" data-key="new" data-f="new"><input type="text" id="newname" maxlength="16" placeholder="${t('name')}" aria-label="${t('name')}" autocomplete="off"><button class="btn go">${t('add')}</button></form>` : ''}
+    ${ui.panel === 'bot' ? `<div data-key="bot" class="add" style="display:block"><p class="dim sm">${t('botHint')}</p><div class="chips">${BOTS.map(b => `<button data-a="bot" data-v="${b.level}">${b.name[li()]}<span class="dim">Ø ${BOT_AVG[b.level - 1]}</span></button>`).join('')}</div></div>` : ''}`}
+  ${main ? `<h2>${t('game')}</h2><div class="rows">${main}</div>` : ''}
+  ${extra ? `<details data-key="more"><summary><span>${t('more')}</span><small class="dim">${sum}</small>${icon('fwd')}</summary><div class="rows">${extra}</div></details>` : ''}
+  <details data-key="rules"><summary><span>${t('rules')}</span>${icon('fwd')}</summary><div class="in"><ul>${MODE_TEXT[m][1][li()].map(r => `<li>${r}</li>`).join('')}</ul></div></details>`,
+  `<div class="foot"><button class="btn go w" data-a="start" ${c.players.length ? '' : 'disabled'}>${t('go')}</button></div>`);
+}
+
+/* ---------- Statistik ---------- */
+let who = null;
+function collect(name) {
+  const games = store.history.map(h => ({ id: h.id, s: replay(h.cfg, h.ev) }));
+  const live = store.game && !store.game.id ? replay(store.game.cfg, store.game.ev) : null;
+  const all = live && live.log.length ? [...games, { s: live }] : games;
+  const names = [...new Set(all.flatMap(g => g.s.players.filter(p => !p.bot).map(p => p.name)))];
+  const r = { games, names, hits: {}, pts: 0, darts: 0, hf: 0, s180: 0, tr: 0, ok: 0, thrown: 0, wins: 0, multi: 0 };
+  r.name = names.includes(name) ? name : names[0];
+  for (const g of all) {
+    const i = g.s.players.findIndex(p => p.name === r.name && !p.bot); if (i < 0) continue;
+    const p = g.s.players[i];
+    for (const [k, n] of Object.entries(p.hits)) { r.hits[k] = (r.hits[k] || 0) + n; r.thrown += n; }
+    if (g.s.cfg.mode === 'x01') { r.pts += p.st.pts; r.darts += p.st.darts; }
+    r.hf = Math.max(r.hf, p.st.hiFin); r.s180 += p.st.s180; r.tr += p.st.coTry; r.ok += p.st.coHit;
+    if (g.id && g.s.players.length > 1) { r.multi++; r.wins += g.s.winner === i; }
+  }
+  return r;
+}
+const kpis = a => `<div class="kpi">${a.map(([b, x]) => `<div><b>${b}</b><span>${x}</span></div>`).join('')}</div>`;
+function statsView() {
+  const r = collect(who ?? store.people[0].name); who = r.name;
+  const real = Object.entries(r.hits).filter(([k]) => k !== '0'), max = Math.max(1, ...real.map(x => x[1]));
+  const heat = x => { const k = r.hits[label(x)] || 0; return k ? `color-mix(in oklab,var(--acc) ${Math.round(30 + 70 * k / max)}%,var(--up2))` : 'var(--up)'; };
+  const top = real.sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return page('stats', `<h1>${t('stats')}</h1>
+  ${!r.names.length ? `<p class="dim" style="margin-top:12px">${t('noStats')}</p>` : `
+  <div class="chips">${r.names.map(n => `<button data-a="who" data-v="${esc(n)}" aria-pressed="${n === who}">${esc(n)}</button>`).join('')}</div>
+  ${kpis([[num(r.pts / r.darts * 3), t('sAvg')], [r.multi ? `${r.wins}/${r.multi}` : '–', t('kWins')], [r.hf || '–', t('sHf')], [r.tr ? num(r.ok / r.tr * 100, 0) + ' %' : '–', t('kCo')], [r.s180, t('k180')], [r.thrown, t('kDarts')]])}
+  <h2>${t('heat')}</h2>${boardSVG({ g: GEO.classic, values: false, fill: heat, cls: 'heat', attrs: `role="img" aria-label="${t('heat')}"` })}
+  <p class="dim sm" style="text-align:center;margin-top:8px">${top.length ? t('often', top.map(([k, n]) => `${k} (${n}×)`).join(', ')) : ''} ${t('misses', r.hits['0'] || 0)}</p>`}
+  <h2>${t('finished')}</h2>
+  ${r.games.map(({ id, s }) => `<details data-key="g${id}"><summary><span>${title(s.cfg)}: ${headline(s)}</span><small class="dim">${new Date(id).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short' })}</small>${icon('fwd')}</summary><div class="in">${statTable(s)}</div></details>`).join('') || `<p class="dim">${t('noFin')}</p>`}`);
+}
+
+/* ---------- Profil ---------- */
+const moodOf = s => Object.keys(MOODS).find(k => Object.entries(MOODS[k]).every(([a, b]) => s[a] === b)) || 'own';
+const MOODN = { calm: 'calm', pub: 'pubS', arena: 'arenaS', own: 'fine' };
+function profileView() {
+  const me = store.people[0], r = collect(me.name), s = store.set, mine = r.name === me.name, mood = moodOf(s);
+  return page('profile', `<div class="head" style="justify-content:start;gap:16px">${ava(me.name, me.color, 'big')}<div><h1>${esc(me.name)}</h1>${me.nick ? `<p class="dim">${esc(me.nick)}</p>` : ''}</div></div>
+  ${kpis([[mine ? num(r.pts / r.darts * 3) : '–', t('sAvg')], [mine && r.hf || '–', t('sHf')], [mine ? r.s180 : 0, t('k180')]])}
+  <div class="rows" style="margin-top:24px">${link('person', 0, 'edit', t('edit'))}${link('sub', 'people', 'people', t('people'), store.people.length - 1)}</div>
+  <div class="rows" style="margin-top:14px">${link('sub', 'look', 'look', t('look'), [...new Set([THEMES[s.theme].name[li()], BOARDS[s.board].name[li()]])].join(', '))}
+  ${link('sub', 'sound', s.on ? 'sound' : 'mute', t('sound'), !s.on ? (li() ? 'Off' : 'Aus') : mood === 'own' ? '' : t(MOODN[mood]))}${link('sub', 'flow', 'flow', t('flow'))}</div>
+  <div class="rows" style="margin-top:14px">${optRow(t('lang'), '', seg('pref', 'lang', s.lang, [['de', 'Deutsch'], ['en', 'English']]))}${link('sub', 'data', 'data', t('data'))}</div>`);
+}
+function personView() {
+  const i = ui.person ?? 0, p = store.people[i], col = ui.color ?? p?.color ?? COLORS[i % COLORS.length], s = store.set;
+  return sub('person-' + i, p ? esc(p.name) : t('newPlayer'), `<form data-f="person" id="pform">
+  <div class="head" style="justify-content:start;gap:16px;margin-top:6px">${ava(p?.name || '?', col, 'big')}<label style="flex:1"><small class="dim">${t('name')}</small><input type="text" id="pname" maxlength="16" value="${esc(p?.name || '')}" autocomplete="off"></label></div>
+  <h2>${t('color')}</h2><div class="dots">${COLORS.map((c, k) => `<button type="button" data-a="color" data-v="${c}" style="--c:${c}" aria-pressed="${c === col}" aria-label="${t('color')} ${k + 1}"></button>`).join('')}</div>
+  <h2>${t('nick')}</h2><input type="text" id="pnick" maxlength="24" value="${esc(p?.nick || '')}" autocomplete="off" aria-label="${t('nick')}"><p class="dim sm" style="margin-top:6px">${t('nickHint')}</p></form>
+  ${i === 0 ? `<h2>${t('myD')}</h2>${seg('pref', 'fav', s.fav, [[0, t('any')], [20, 'D20'], [16, 'D16'], [18, 'D18'], [12, 'D12'], [10, 'D10']])}<p class="dim sm" style="margin-top:6px">${t('myDHint')}</p>` : ''}
+  ${i > 0 && p ? `<button class="btn line w" style="margin-top:28px;color:var(--bad)" data-a="delperson" data-v="${i}">${t('delP', esc(p.name))}</button>` : ''}`,
+  `<div class="foot"><button class="btn go w" form="pform">${t('save')}</button></div>`);
+}
+const peopleView = () => sub('people', t('people'), `${store.people.length > 1 ? `<div class="rows">${store.people.map((p, i) => i ? `<button class="row" data-a="person" data-v="${i}">${ava(p.name, p.color)}<span><b>${esc(p.name)}</b>${p.nick ? `<small>${esc(p.nick)}</small>` : ''}</span>${icon('fwd')}</button>` : '').join('')}</div>` : `<p class="dim">${t('addPeople')}</p>`}`,
+  `<div class="foot"><button class="btn go w" data-a="person" data-v="${store.people.length}">${icon('plus')}${t('newPlayer')}</button></div>`);
+const lookView = () => sub('look', t('look'), `
+  <h2 style="margin-top:8px">${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
+  <p class="dim sm" style="margin-top:10px">${t('clearHint')}</p>
+  <h2>${t('app')}</h2><div class="pick">${Object.entries(THEMES).map(([k, x]) => `<button data-a="pref" data-k="theme" data-v='"${k}"' aria-pressed="${store.set.theme === k}"><div class="sw1" style="background:${x.bg};color:${x.ink}"><b>501</b><span><i style="background:${x.up2}"></i><i style="background:${x.acc}"></i><i style="background:${x.good}"></i></span></div>${x.name[li()]}</button>`).join('')}</div>
+  <h2>${t('preview')}</h2><div style="max-width:400px;margin:auto">${boardSVG({ g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}</div>`);
+const slider = (k, v, x) => `<div class="row wrap"><span><b>${x}</b></span><input type="range" min="0" max="1" step="0.05" value="${v}" data-r="${k}" aria-label="${x}" style="flex:1 1 160px"></div>`;
+function soundView() {
+  const s = store.set, mood = moodOf(s);
+  return sub('sound', t('sound'), `<div class="rows">${flag('flag', 'on', s.on, t('sOn'))}${slider('vol', s.vol, t('vol'))}</div>
+  <h2>${t('mood')}</h2>${seg('mood', '', mood, [['calm', t('calm')], ['pub', t('pubS')], ['arena', t('arenaS')]])}<p class="dim sm" style="margin-top:8px">${t('mood_' + mood)}</p>
+  <h2>${t('listen')}</h2><div class="chips" style="margin-top:0">${[['180', '180'], ['perfect', '9-Darter'], ['140', '140'], ['match', 'Game Shot'], ['bust', 'Bust'], ['amb', t('sAmb')], ['chant', t('sChant')]].map(([k, x]) => `<button data-a="demo" data-v="${k}">${x}</button>`).join('')}</div>
+  <details data-key="fine"><summary><span>${t('fine')}</span>${icon('fwd')}</summary><div class="rows">
+  ${flag('flag', 'hit', s.hit, t('sHit'))}${flag('flag', 'caller', s.caller, t('sCall'), t('sCallHint'))}${optRow(t('sCallL'), '', seg('pref', 'callLang', s.callLang, [['en', 'English'], ['de', 'Deutsch']]))}
+  ${flag('flag', 'crowd', s.crowd, t('sCrowd'), t('sCrowdHint'))}${slider('amb', s.amb, t('sAmb'))}${flag('flag', 'chant', s.chant, t('sChant'), t('sChantHint'))}</div></details>
+  <p class="dim sm" style="margin-top:16px">${t('proto')}</p>`);
+}
+const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
+const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${store.history.length ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${store.history.length}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
+const SUBS = { setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
+const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
+
+/* ---------- Darstellung ---------- */
+// Gleicht das DOM an, statt es zu ersetzen: Übergänge, Fokus und Scrollposition bleiben erhalten.
+function morph(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.dataset?.key !== b.dataset?.key) return a.replaceWith(b);
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeType !== 1) return;
+  for (const x of [...a.attributes]) if (!b.hasAttribute(x.name) && x.name !== 'open') a.removeAttribute(x.name);
+  for (const x of b.attributes) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
+  kids(a, b);
+}
+function kids(a, b) {
+  const x = [...a.childNodes].filter(n => n.nodeType !== 8), y = [...b.childNodes];
+  y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n));
+  x.slice(y.length).forEach(n => n.remove());
+}
+function render() {
+  counts.forEach(j => j.on = false); counts = [];
+  if (store.view === 'game' && !store.game) store.view = 'home';
+  const wasGame = app.dataset.v === 'game', old = [...app.querySelectorAll('.card strong')].map(e => e.textContent);
+  document.documentElement.lang = store.set.lang; document.documentElement.style.cssText = themeCss(THEMES[store.set.theme]);
+  if (store.view === 'game') { S = replay(store.game.cfg, store.game.ev); archive(); }
+  const tpl = document.createElement('template');
+  const html = store.view === 'game' ? gameView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, profile: profileView }[store.view]();
+  tpl.innerHTML = (html + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
+  kids(app, tpl.content);
+  app.dataset.v = store.view;
+  if (store.view === 'game') {
+    if (wasGame) countUp(old);
+    const row = app.querySelector('.cards'), cur = app.querySelector('.card.cur');
+    row.scrollTo({ left: cur.offsetLeft - row.offsetLeft - 10, behavior: wasGame && !calm.matches ? 'smooth' : 'auto' });
+  }
+  if (S) schedule();
+  ambience(); save();
+}
+const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; render(); };
+function startGame(cfg) {
+  store.game = { cfg: structuredClone(cfg), ev: [] }; sheet = true; go('game');
+  const p = S.players[0], en = store.set.callLang === 'en';
+  if (S.players.length > 1) say(en ? `${callName(p)} to throw first. Game on!` : `${callName(p)} beginnt. Game on!`); else say('Game on!');
+}
+const ask = (title, text, yes, fn) => { ui.ask = { title, text, yes, fn }; render(); };
+function savePerson(name, nick) {
+  const i = ui.person ?? 0, p = store.people[i];
+  name = name.trim(); if (!name) return;
+  const lower = name.toLowerCase();
+  if (store.people.some((q, k) => k !== i && q.name.toLowerCase() === lower) || [...store.setup.players, ...store.game?.cfg.players || []].some(q => q.bot && q.name.toLowerCase() === lower)) return toast(t('taken'));
+  const color = ui.color ?? p?.color ?? COLORS[i % COLORS.length];
+  if (p && p.name !== name) // Umbenennen zieht Statistik und laufendes Spiel mit
+    for (const c of [store.setup, store.game?.cfg, ...store.history.map(h => h.cfg)]) for (const q of c?.players || []) if (!q.bot && q.name === p.name) q.name = name;
+  store.people[i] = { name, color, nick: nick.trim() };
+  go('profile', i ? 'people' : null); toast(t('saved'));
+}
+const ACT = {
+  home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
+  sub: v => go('profile', v), back() { store.view === 'home' ? go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
+  person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
+  values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
+  flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
+  mood(v) { Object.assign(store.set, MOODS[JSON.parse(v)], { on: true }); render(); },
+  demo(v) {
+    hush(); const p = store.people[0], a = snd; if (!a) return;
+    if (v === 'chant') return a.chant(undefined, .035);
+    if (v === 'amb') { a.ambience(store.set.amb || .5); clearTimeout(later[0]); later[0] = setTimeout(ambience, 4500); return; }
+    react({ k: v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
+  },
+  miss: () => dartIn({ ...MISS }), next, undo() { const g = store.game; edit = null; hush(); g.ev = undo(g.cfg, g.ev); render(); },
+  edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
+  rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
+  mode(v) { store.setup.mode = v; go('home', 'setup'); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
+  up(v) { const p = store.setup.players; p.splice(v - 1, 0, p.splice(v, 1)[0]); render(); }, rm(v) { store.setup.players.splice(v, 1); render(); },
+  join(v) { store.setup.players.push({ name: v }); render(); },
+  panel(v) { ui.panel = ui.panel === v ? null : v; render(); if (ui.panel === 'new') document.getElementById('newname').focus(); },
+  bot(v) {
+    const p = store.setup.players, base = BOTS[v - 1].name[li()]; let n = base, k = 1;
+    while ([...p, ...store.people].some(q => q.name === n)) n = `${base} ${++k}`;
+    p.push({ name: n, bot: +v }); ui.panel = null; render();
+  },
+  start() {
+    const g = store.game;
+    if (g && !g.cfg.demo && g.ev.length && replay(g.cfg, g.ev).phase !== 'over') ask(t('discardT'), t('discard', title(g.cfg)), t('discardY'), () => startGame(store.setup));
+    else startGame(store.setup);
+  },
+  who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
+  delhist: () => ask(t('delH'), t('delHT', store.history.length), t('del'), () => { store.history = []; if (store.game?.id) store.game = null; render(); }),
+  reset: () => ask(t('delA'), t('delAT'), t('del'), () => { const lang = store.set.lang; store = defaults(); store.set.lang = lang; store.game = null; who = null; go('home'); }),
+  delperson(v) { const p = store.people[v]; ask(t('delP', esc(p.name)), t('delPT'), t('del'), () => { store.people.splice(v, 1); store.setup.players = store.setup.players.filter(q => q.bot || q.name !== p.name); go('profile', 'people'); }); },
+};
+const QUIET = new Set(['miss', 'demo']);
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); return; }
+  if (b.disabled) return;
+  wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
+  ACT[b.dataset.a](b.dataset.v, b.dataset.k);
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.dataset.f === 'person') return savePerson(document.getElementById('pname').value, document.getElementById('pnick').value);
+  const i = document.getElementById('newname'), n = i.value.trim(), c = store.setup; if (!n) return;
+  if ([...store.people, ...c.players].some(p => p.name.toLowerCase() === n.toLowerCase())) return toast(t('taken'));
+  store.people.push({ name: n, color: COLORS.find(x => !store.people.some(p => p.color === x)) || COLORS[store.people.length % COLORS.length], nick: '' });
+  c.players.push({ name: n }); i.value = ''; ui.panel = null; render();
+});
+app.addEventListener('input', e => { const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
+app.addEventListener('change', e => { if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
+
+// Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
+let press = null;
+app.addEventListener('mousedown', e => { if (e.target.closest('#board')) e.preventDefault(); }); // kein Fokusrahmen beim Tippen
+// Jede Berührung beendet die Animation sofort, niemand muss warten
+addEventListener('pointerdown', () => fx.querySelectorAll('.cele').forEach(e => e.remove()), true);
+const canThrow = () => edit !== null || (S?.phase === 'throw' && !S.players[S.cur].bot);
+function show(x, e) {
+  const svg = document.getElementById('board'), lp = document.getElementById('loupe'); if (!svg) return;
+  svg.querySelector('.hot').innerHTML = x ? outline(geo(), x) : '';
+  lp.hidden = !x; if (!x) return;
+  lp.innerHTML = `${points(x)}<small>${spoken(x)}</small>`;
+  const b = svg.parentNode.getBoundingClientRect();
+  const px = e ? e.clientX - b.left : b.width / 2, py = e ? e.clientY - b.top - 46 : 70;
+  lp.style.left = Math.min(b.width - 62, Math.max(62, px)) + 'px'; lp.style.top = py + 'px';
+}
+app.addEventListener('pointerdown', e => {
+  const svg = e.target.closest('#board'); if (!svg || !canThrow() || press || e.button) return;
+  const x = hitTest(svg, e); if (!x) return;
+  press = { id: e.pointerId, x }; try { svg.setPointerCapture(e.pointerId); } catch {} show(x, e);
+});
+app.addEventListener('pointermove', e => { const svg = document.getElementById('board'); if (press?.id === e.pointerId && svg) { press.x = hitTest(svg, e); show(press.x, e); } });
+app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); ripple(e.clientX, e.clientY); dartIn(x); } } });
+app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
+app.addEventListener('keydown', e => {
+  if (e.target.id !== 'board' || !canThrow()) return;
+  const k = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  const RING = [[25, 2], [25, 1], [0, 1], [0, 3], [0, 2]];
+  cursor ??= { i: 0, r: 2 };
+  const cur = () => { const [n, m] = RING[cursor.r]; return { n: n || ORDER[cursor.i], m }; };
+  if (k) { cursor.i = (cursor.i + k[0] + 20) % 20; cursor.r = Math.min(4, Math.max(0, cursor.r + k[1])); show(cur()); e.preventDefault(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); wake(); show(null); dartIn(cur()); }
+});
+render();
