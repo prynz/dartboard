@@ -62,14 +62,8 @@ const club = {
 };
 
 export const LOOKS = {
-  poster: { name: 'Poster', theme: 'market', board: 'market', fonts: 'Anton&family=Archivo:wdth,wght@125,900&family=Figtree:wght@400;600;700', ...poster },
-  club: { name: 'Club', theme: 'club', board: 'market', fonts: 'Familjen+Grotesk:wght@400;500;600;700', ...club },
+  poster: { name: 'Poster', theme: 'market', board: 'market', ...poster },
+  club: { name: 'Club', theme: 'club', board: 'market', ...club },
 };
 
-const loaded = new Set();
-/** Schriften eines Designs erst laden, wenn es gezeigt wird. */
-export function useLook(id) {
-  document.documentElement.dataset.look = id;
-  const f = LOOKS[id].fonts; if (!f || loaded.has(id)) return; loaded.add(id);
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${f}&display=swap` }));
-}
+export const useLook = id => { document.documentElement.dataset.look = id; };

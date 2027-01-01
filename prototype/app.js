@@ -67,6 +67,7 @@ const ICON = {
   back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H8', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', plus: 'M12 5v14M5 12h14',
   play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
+  install: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 7v7M9 11.500l3 3l3-3M10.500 18h3',
   flow: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', people: 'M9 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20c0-4 3-5.500 6.500-5.500s6.500 1.500 6.500 5.500M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.800c2.500.7 3.500 2.500 3.500 5.200', data: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', edit: 'M4 20l1-5L16 4l4 4L9 19z', bot: 'M5 9h14v10H5zM12 9V5M9 14h.01M15 14h.01',
   cricket: 'M6 18L18 6M6 6l12 12M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19', clock: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 3M21 5v7h-7',
 };
@@ -617,7 +618,7 @@ function profileView() {
   <div class="rows" style="margin-top:24px">${link('person', 0, 'edit', t('edit'))}${link('sub', 'people', 'people', t('people'), store.people.length - 1)}</div>
   <div class="rows" style="margin-top:14px">${link('sub', 'look', 'look', t('look'), [...new Set([THEMES[s.theme].name[li()], BOARDS[s.board].name[li()]])].join(', '))}
   ${link('sub', 'sound', s.on ? 'sound' : 'mute', t('sound'), !s.on ? (li() ? 'Off' : 'Aus') : mood === 'own' ? '' : t(MOODN[mood]))}${link('sub', 'flow', 'flow', t('flow'))}</div>
-  <div class="rows" style="margin-top:14px">${optRow(t('lang'), '', seg('pref', 'lang', s.lang, [['de', 'Deutsch'], ['en', 'English']]))}${link('sub', 'data', 'data', t('data'))}</div>`);
+  <div class="rows" style="margin-top:14px">${optRow(t('lang'), '', seg('pref', 'lang', s.lang, [['de', 'Deutsch'], ['en', 'English']]))}${link('sub', 'data', 'data', t('data'))}</div>${pwa ? `<div class="rows" style="margin-top:14px">${link('sub', 'install', 'install', t(pwa.installed ? 'iDone' : 'iGet'), pwa.offline === 'ready' ? t('iOff') : '')}</div>` : ''}`);
 }
 function personView() {
   const i = ui.person ?? 0, p = store.people[i], col = ui.color ?? p?.color ?? COLORS[i % COLORS.length], s = store.set;
@@ -660,8 +661,15 @@ const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values'
   <h2>${t('gT')}</h2><div class="rows">${['gHold', 'gSwipe', 'gLens', 'gBack'].filter(k => k !== 'gHold' || store.look === 'poster').map(k => `<div class="row"><span><b>${t(k)}</b><small>${t(k + 'H')}</small></span></div>`).join('')}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
 const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
+/** Installation und Offline-Stand, nur auf der Webseite: website/pwa.js meldet sich über setPwa. */
+let pwa = null;
+export const setPwa = p => { pwa = { ...pwa, ...p }; if (store.view === 'profile') render(); };
+const installView = () => { const p = pwa || {}, how = p.ios ? 'iIos' : 'iAnd';
+  return sub('install', t(p.installed ? 'iDone' : 'iGet'), `<p class="dim" style="margin-bottom:16px">${t(p.installed ? 'iDoneH' : 'iWhy')}</p>
+  ${p.installed ? '' : p.prompt ? `<button class="btn go" data-a="install" style="width:100%">${t('iBtn')}</button>` : `<div class="rows">${[1, 2, 3].map(i => `<div class="row"><span class="tile">${i}</span><span><b>${t(how + i)}</b>${t(how + i + 'H') ? `<small>${t(how + i + 'H')}</small>` : ''}</span></div>`).join('')}</div>${p.ios ? `<p class="dim sm" style="margin-top:14px">${t('iOwn')}</p>` : ''}`}
+  <h2>${t('iOffT')}</h2><div class="rows"><div class="row"><span><b>${t({ ready: 'iReady', load: 'iLoad' }[p.offline] || 'iNo')}</b><small>${t({ ready: 'iReadyH', load: 'iLoadH' }[p.offline] || 'iNoH')}</small></span></div></div>`); };
 const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt });
-const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
+const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, install: installView };
 /** Schnellmenü beim Gedrückthalten einer Kachel. */
 const quickSheet = m => { const ps = store.setup.players, cfg = { ...store.setup, mode: m };
   return `<div class="sheet" data-key="quick"><div role="dialog" aria-label="${NAMES[m]}"><div class="qh"><h2>${title(cfg)}</h2><button class="ico" data-a="qclose" aria-label="${t('close')}">${icon('x')}</button></div><p class="dim">${ps.length ? ps.map(p => esc(p.name)).join(', ') : t('none')}</p>
@@ -784,7 +792,7 @@ const ACT = {
   miss: () => dartIn({ ...MISS }), next, undo() {
     if (store.view === 'train') { const e = store.coach.run.ev; while (e.length && e.pop() === 'next'); hush(); return render(); }
     const g = store.game; edit = null; hush(); g.ev = undo(g.cfg, g.ev); render(); },
-  edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
+  edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); }, install() { pwa?.prompt?.(); },
   rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
   fan(v, k) { if (fanPick(app, +v, !calm.matches)) k ? ACT.mode(k) : ACT.resume(); },
   mode(v) { morphTo(v, () => { store.setup.mode = v; go('home', 'setup'); }); }, qclose() { ui.quick = null; render(); }, qstart() { const m = ui.quick; ui.quick = null; store.setup.mode = m; launch(store.setup); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
