@@ -4,7 +4,7 @@ import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
-import { LOOKS, useLook, heroCard, heroAgain } from './looks.js';
+import { LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
 import { HEROES } from './hero.js';
 import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
@@ -24,7 +24,7 @@ const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
   look: 'poster', looks: {}, values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
-  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', ...MOODS.calm },
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', tiles: 'photo', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
   game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
@@ -41,6 +41,7 @@ const load = o => {
   if (!o.people.length) o.people = base.people;
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
+  if (!['photo', 'tint'].includes(store.set.tiles)) store.set.tiles = 'photo';
   if (!HEROES[store.set.hero]) store.set.hero = 'walk';
   // Archivierte Designs: weiter mit Poster und dessen Farben
   if (!LOOKS[store.look]) { store.look = 'poster'; Object.assign(store.set, store.looks.poster || { theme: LOOKS.poster.theme, board: LOOKS.poster.board }); }
@@ -430,7 +431,7 @@ const lookKit = () => {
     state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, folk: () => store.people.slice(1, 5), stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
     days: () => week(coachData().sessions.map(r => r.id), Date.now()), streak: () => streak(coachData().sessions.map(r => r.id), Date.now()),
     goal: () => t('cMin', store.coach.min), cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
-    hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
+    tiles: store.set.tiles, hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
 const homeView = () => LOOKS[store.look].home(lookKit());
@@ -604,6 +605,7 @@ function heroPick() { // Vorschau startet bei jedem Antippen neu, dafür sorgt d
 }
 const lookView = () => sub('look', t('look'), `
   <h2 style="margin-top:8px">${t('lookT')}</h2><div class="chips" style="margin-top:0">${Object.entries(LOOKS).map(([k, x]) => `<button data-a="look" data-v='"${k}"' aria-pressed="${k === store.look}">${x.name}</button>`).join('')}</div><p class="dim sm" style="margin-top:8px">${t('lookH')}</p>
+  ${store.look === 'poster' ? `<h2>${t('tilesT')}</h2>${seg('pref', 'tiles', store.set.tiles, [['photo', t('tilesP')], ['tint', t('tilesC')]])}<div class="mg demo${store.set.tiles === 'tint' ? ' tint' : ''}" aria-hidden="true" style="margin-top:12px">${['x01', 'cricket'].map(k => `<div class="mc ${k}">${art(k)}<b>${NAMES[k]}</b><small>${MODE_TEXT[k][0][li()]}</small></div>`).join('')}</div>` : ''}
   <h2>${t('heroT')}</h2>${store.look === 'poster' ? heroPick() : `<p class="dim sm">${t('heroH')}</p>`}
   <h2>${t('boardT')}</h2><div class="pick">${Object.entries(BOARDS).map(([k, b]) => `<button data-a="pref" data-k="board" data-v='"${k}"' aria-pressed="${store.set.board === k}">${boardSVG({ id: k, g: geo(), values: store.values, attrs: 'aria-hidden="true"' })}${b.name[li()]}</button>`).join('')}</div>
   <p class="dim sm" style="margin-top:10px">${t('clearHint')}</p>

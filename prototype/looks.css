@@ -55,6 +55,9 @@
 .mc b{font:400 27px/1.1 var(--num);text-transform:uppercase}.mc small{font-size:14px;line-height:1.3;font-weight:600;margin-top:4px}
 .mc.cup{grid-column:1/-1;height:160px;padding-right:48%;justify-content:center}.mc.cup img{object-position:100% 0}.mc.cup b{font-size:30px;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .mc.x01{--m:#f9a490}.mc.cricket{--m:#b1cc6a}.mc.coach{--m:#9bc4ef}.mc.clock{--m:#fbc55b}.mc.shanghai{--m:#d6afee}.mc.bobs{--m:#94d3be}.mc.cup{--m:#f5e2c3}
+/* Variante Farbe: Kachelfarbe liegt über dem Bild, das Motiv scheint nur Ton in Ton durch */
+.tint .mc.x01{--m:#f58d78}.tint .mc.cricket{--m:#a6cf52}.tint .mc.coach{--m:#84b8f2}.tint .mc.clock{--m:#ffc43a}.tint .mc.shanghai{--m:#c79df0}.tint .mc.bobs{--m:#74cdb2}.tint .mc.cup{--m:#f0d3a0}
+.tint .mc img{filter:contrast(1.1);mix-blend-mode:luminosity;opacity:.38}
 /* Einrichtung: Farbfläche bis unter die Statusleiste */
 [data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
 [data-look=poster] .view:has(.ban) .page{padding-top:0}

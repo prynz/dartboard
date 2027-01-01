@@ -24,7 +24,7 @@ export function heroCard(h, whole) {
 }
 
 // Motive der Kacheln: eine Serie im Stil des Startbereichs, jedes zeigt die Regel seines Spiels
-const art = k => `<img src="art/${k}.webp" alt="" draggable="false">`;
+export const art = k => `<img src="art/${k}.webp" alt="" draggable="false">`;
 const poster = {
   home(h) {
     const { t, esc, icon, ava, names, desc, me, last, run, cup } = h;
@@ -36,8 +36,8 @@ const poster = {
     return `<div class="view" data-key="home-poster"><div class="page"><div class="ph"><button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${h.sound}" aria-label="${t('sound')}">${icon(h.sound ? 'sound' : 'mute')}</button><b>Wurflinie</b><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
     <button class="${c.cls}" data-a="${run ? 'resume' : last ? 'start' : 'mode'}" data-v="x01">${c.html}</button>
     <div class="cs">${chip('sub', 'people', 'people', t('people'))}${chip('sub', 'look', 'look', t('look'))}${chip('sub', 'flow', 'flow', t('flow'))}</div>
-    <h2>${t('match')}</h2><div class="mg">${card('x01')}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
-    <h2>${t('training')}</h2><div class="mg"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div></div>${h.tabs('home')}</div>`;
+    <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${card('x01')}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
+    <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div></div>${h.tabs('home')}</div>`;
   },
   /** Kopf der Spieleinrichtung: Name riesig Ton in Ton, davor die Scheibe. */
   banner: (h, name) => `<div class="ban" aria-hidden="true"><b style="${fill(two(name).reduce((x, y) => x.length > y.length ? x : y), .47, 60)}">${two(name)[0]}<br>${two(name)[1] || two(name)[0]}</b>${withDarts(h.board())}</div>`,
