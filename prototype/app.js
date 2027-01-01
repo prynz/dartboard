@@ -10,6 +10,7 @@ import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 import { isIOS, Speaker } from './ios.js';
+import { pack, unpack, fileName, MAX_BYTES } from './backup.js';
 
 /* ---------- Daten ---------- */
 const BOT_AVG = [10, 17, 27, 42, 68];
@@ -660,7 +661,31 @@ function soundView() {
 const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'big', store.set.big, t('big'), t('bigHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>
   <h2>${t('gT')}</h2><div class="rows">${['gHold', 'gSwipe', 'gLens', 'gBack'].filter(k => k !== 'gHold' || store.look === 'poster').map(k => `<div class="row"><span><b>${t(k)}</b><small>${t(k + 'H')}</small></span></div>`).join('')}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
-const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
+/* Sicherung als Datei, nur auf der Webseite (im Artefakt sind Downloads gesperrt). OLD = Stand vor dem letzten Einlesen. */
+const OLD = KEY + '-alt', hasOld = () => { try { return !!localStorage.getItem(OLD); } catch { return false; } }, dropOld = () => { try { localStorage.removeItem(OLD); } catch {} };
+const day = ms => new Date(ms).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+async function backup() {
+  const now = Date.now(), file = new File([pack(store, now)], fileName(), { type: 'application/json' });
+  const done = () => { store.saved = now; render(); toast(t('bDone')); };
+  if (isIOS() && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return done(); } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000); done();
+}
+let picker = null;
+function restore() {
+  picker?.remove(); picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json'; picker.hidden = true; document.body.append(picker);
+  picker.onchange = async () => {
+    const f = picker.files[0]; if (!f) return; let r;
+    try { if (f.size > MAX_BYTES) throw new Error('format'); r = unpack(await f.text(), defaults()); } catch (e) { return toast(t(e.message === 'newer' ? 'bNewer' : 'bBad')); }
+    ask(t('bAskT'), `${t('bAsk', r.saved ? day(r.saved) : '?', r.people, r.games)}${r.dropped ? ' ' + t('bDrop', r.dropped) : ''}`, t('bYes'), () => swap(r.store));
+  };
+  picker.click();
+}
+function swap(next) {
+  try { localStorage.setItem(OLD, JSON.stringify(store)); } catch { dropOld(); }
+  hush(); clearTimeout(timer); edit = null; who = null; load(next); snd?.volume(store.set.vol); go('home'); toast(t('bBack'));
+}
+const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p>${pwa ? `<div class="rows"><button class="row" data-a="backup"><span><b>${t('bSave')}</b><small>${store.saved ? t('bLast', day(store.saved)) : t('bSaveH')}</small></span></button><button class="row" data-a="restore"><span><b>${t('bLoad')}</b><small>${t('bLoadH')}</small></span></button>${hasOld() ? `<button class="row" data-a="older"><span><b>${t('bOld')}</b><small>${t('bOldH')}</small></span></button>` : ''}</div><h2>${t('del')}</h2>` : ''}<div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
 /** Installation und Offline-Stand, nur auf der Webseite: website/pwa.js meldet sich über setPwa. */
 let pwa = null;
 export const setPwa = p => { pwa = { ...pwa, ...p }; if (store.view === 'profile') render(); };
@@ -835,8 +860,9 @@ const ACT = {
   },
   ktv: () => dispatchEvent(new CustomEvent('tv-toggle')),
   who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
-  delhist: () => ask(t('delH'), t('delHT', nHist()), t('del'), () => { store.history = []; store.coach.sessions = []; store.coach.run = null; if (store.game?.id) store.game = null; render(); }),
-  reset: () => ask(t('delA'), t('delAT'), t('del'), () => { const lang = store.set.lang; store = defaults(); store.set.lang = lang; store.game = null; who = null; go('home'); }),
+  backup, restore, older: () => ask(t('bOld'), t('bOldQ'), t('bYes'), () => { let o = null; try { o = JSON.parse(localStorage.getItem(OLD)); } catch {} if (o) swap(o); else render(); }),
+  delhist: () => ask(t('delH'), t('delHT', nHist()), t('del'), () => { dropOld(); store.history = []; store.coach.sessions = []; store.coach.run = null; if (store.game?.id) store.game = null; render(); }),
+  reset: () => ask(t('delA'), t('delAT'), t('del'), () => { dropOld(); const lang = store.set.lang; store = defaults(); store.set.lang = lang; store.game = null; who = null; go('home'); }),
   delperson(v) { const p = store.people[v]; ask(t('delP', esc(p.name)), t('delPT'), t('del'), () => { store.people.splice(v, 1); store.setup.players = store.setup.players.filter(q => q.bot || q.name !== p.name); go('profile', 'people'); }); },
 };
 /** Wird ein Ergebnis von Hand eingetragen, entfällt das dazu laufende Spiel. */
