@@ -406,7 +406,7 @@ const link = (act, v, ic, x, val) => `<button class="row" data-a="${act}" data-v
 const TABS = [['home', 'play', 'play'], ['coach', 'coach', 'coach'], ['stats', 'stats', 'stats'], ['profile', 'profile', 'profile']];
 const tabs = v => `<nav>${TABS.map(([k, ic, x]) => `<button data-a="${k}" ${v === k ? 'aria-current="page"' : ''}>${icon(ic)}<span>${t(x)}</span></button>`).join('')}</nav>`;
 const page = (key, body) => `<div class="view" data-key="${key}"><div class="page">${body}</div>${tabs(key)}</div>`;
-const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button>${key.startsWith('setup-') && LOOKS[store.look].banner ? `</div><div class="page">${LOOKS[store.look].banner(lookKit(), head)}<h1>${head}</h1>` : `<h1>${head}</h1></div><div class="page">`}${body}</div>${foot}</div>`;
+const sub = (key, head, body, foot = '') => `<div class="view sub" data-key="${key}"><div class="bar"><button class="ico" data-a="back" aria-label="${t('back')}">${icon('back')}</button>${key.startsWith('setup-') && LOOKS[store.look].banner ? `</div><div class="page">${LOOKS[store.look].banner(lookKit(), head, key.slice(6))}<h1>${head}</h1>` : `<h1>${head}</h1></div><div class="page">`}${body}</div>${foot}</div>`;
 
 /* ---------- Spielen ---------- */
 const TILE = { x01: '501', cricket: icon('cricket'), clock: icon('clock'), shanghai: 'S·D·T', bobs: '27' };
@@ -622,11 +622,16 @@ function soundView() {
   ${flag('flag', 'crowd', s.crowd, t('sCrowd'), t('sCrowdHint'))}${slider('amb', s.amb, t('sAmb'))}${flag('flag', 'chant', s.chant, t('sChant'), t('sChantHint'))}</div></details>
   <p class="dim sm" style="margin-top:16px">${t('proto')}</p>`);
 }
-const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>`);
+const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>
+  <h2>${t('gT')}</h2><div class="rows">${['gHold', 'gSwipe', 'gLens', 'gBack'].filter(k => k !== 'gHold' || store.look === 'poster').map(k => `<div class="row"><span><b>${t(k)}</b><small>${t(k + 'H')}</small></span></div>`).join('')}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
 const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
 const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt });
 const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView };
+/** Schnellmenü beim Gedrückthalten einer Kachel. */
+const quickSheet = m => { const ps = store.setup.players, cfg = { ...store.setup, mode: m };
+  return `<div class="sheet" data-key="quick"><div role="dialog" aria-label="${NAMES[m]}"><div class="qh"><h2>${title(cfg)}</h2><button class="ico" data-a="qclose" aria-label="${t('close')}">${icon('x')}</button></div><p class="dim">${ps.length ? ps.map(p => esc(p.name)).join(', ') : t('none')}</p>
+  <ul class="qr">${MODE_TEXT[m][1][li()].map(r => `<li>${r}</li>`).join('')}</ul><div class="two"><button class="btn" data-a="mode" data-v="${m}">${t('qSet')}</button><button class="btn go" data-a="qstart" ${ps.length ? '' : 'disabled'}>${t('qGo')}</button></div></div></div>`; };
 const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
 
 /* ---------- Darstellung ---------- */
@@ -672,7 +677,7 @@ function render() {
   if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
   const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
-  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
+  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.quick ? quickSheet(ui.quick) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
   kids(app, tpl.content);
   if (document.documentElement.classList.contains('tv-on')) drawTv();
   app.dataset.v = store.view;
@@ -682,7 +687,7 @@ function render() {
     row.scrollTo({ left: cur.offsetLeft - row.offsetLeft - 10, behavior: wasGame && !calm.matches ? 'smooth' : 'auto' });
   }
   if (store.view === 'train' && wasGame) countUp(old);
-  schedule(); fanSync(app);
+  schedule(); fanSync(app); track();
   ambience(); save();
 }
 function drawTv() { const x = document.createElement('template'); x.innerHTML = KU.tv().replace(/>\s+</g, '><'); kids(document.getElementById('tvs'), x.content); }
@@ -725,7 +730,7 @@ function savePerson(name, nick) {
 }
 const ACT = {
   look: v => setLook(JSON.parse(v)), hero(v) { store.set.hero = v; ui.heroN = (ui.heroN || 0) + 1; heroAgain(); render(); }, home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
-  sub: v => go('profile', v), back() { store.view === 'home' ? go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
+  sub: v => go('profile', v), back() { store.view === 'home' ? store.sub === 'setup' ? morphTo(store.setup.mode, () => go('home')) : go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
   flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); if (v === 'on') speaker?.wake(store.set.on); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
@@ -736,7 +741,7 @@ const ACT = {
     if (v === 'amb') { a.ambience(store.set.amb || .5); clearTimeout(later[0]); later[0] = setTimeout(ambience, 4500); return; }
     react({ k: +v && v !== '180' ? '140' : v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
   },
-  coach: () => go('coach'), bar(v) { bar = +v; render(); }, cmin(v) { store.coach.min = JSON.parse(v); render(); },
+  coach: () => morphTo('coach', () => go('coach')), bar(v) { bar = +v; render(); }, cmin(v) { store.coach.min = JSON.parse(v); render(); },
   sample() { const c = store.coach; if (c.demo) { c.sessions = c.sessions.filter(r => !r.demo); if (c.run?.demo) c.run = null; } c.demo = !c.demo; bar = null; render(); app.querySelector('.page').scrollTop = 0; },
   train() { const c = store.coach; c.run ??= { id: Date.now(), demo: c.demo, drills: todayPlan(coachData()), ev: [] }; go('train'); callTarget(); },
   trained() { const c = store.coach; c.sessions.push(c.run); c.run = null; bar = null; go('coach'); toast(t('saved')); },
@@ -747,7 +752,7 @@ const ACT = {
   edit(v) { edit = edit === +v ? null : +v; render(); }, result() { sheet = true; render(); },
   rematch() { const c = structuredClone(store.game.cfg); delete c.demo; c.players.push(c.players.shift()); startGame(c); },
   fan(v, k) { if (fanPick(app, +v, !calm.matches)) k ? ACT.mode(k) : ACT.resume(); },
-  mode(v) { store.setup.mode = v; go('home', 'setup'); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
+  mode(v) { morphTo(v, () => { store.setup.mode = v; go('home', 'setup'); }); }, qclose() { ui.quick = null; render(); }, qstart() { const m = ui.quick; ui.quick = null; store.setup.mode = m; launch(store.setup); }, opt(v, k) { store.setup[k] = JSON.parse(v); render(); },
   up(v) { const p = store.setup.players; p.splice(v - 1, 0, p.splice(v, 1)[0]); render(); }, rm(v) { store.setup.players.splice(v, 1); render(); },
   join(v) { store.setup.players.push({ name: v }); render(); },
   panel(v) { ui.panel = ui.panel === v ? null : v; render(); if (ui.panel === 'new') document.getElementById('newname').focus(); },
@@ -757,7 +762,7 @@ const ACT = {
     p.push({ name: n, bot: +v }); ui.panel = null; render();
   },
   start: () => launch(store.setup),
-  cup: () => go('home', 'cup'), kopt(v, k) { store.cupSetup[k] = JSON.parse(v); render(); }, kthird() { store.cupSetup.third = !store.cupSetup.third; render(); },
+  cup: () => morphTo('cup', () => go('home', 'cup')), kopt(v, k) { store.cupSetup[k] = JSON.parse(v); render(); }, kthird() { store.cupSetup.third = !store.cupSetup.third; render(); },
   kjoin(v) { addGuest(v); render(); }, kout(v) { store.cupSetup.players.splice(v, 1); render(); },
   kbot() { // reihum verschieden starke Bots
     const p = store.cupSetup.players, k = p.filter(q => q.bot).length, b = BOTS[(k + 2) % 5], base = b.name[li()]; let n = base, i = 1;
@@ -793,10 +798,63 @@ const ACT = {
 };
 /** Wird ein Ergebnis von Hand eingetragen, entfällt das dazu laufende Spiel. */
 function dropCupGame(id) { const g = store.game; if (g?.cfg.cup?.id === store.cup.id && g.cfg.cup.match === id && !g.id) store.game = null; }
+/** Kachel wächst zum Kopf der nächsten Seite und zurück. Ohne Unterstützung wechselt die Seite direkt. */
+function morphTo(k, fn) {
+  const tile = () => app.querySelector(`.mg:not(.demo) .mc.${k}`), from = tile();
+  if (!document.startViewTransition || calm.matches || store.look !== 'poster' || ui.quick || !(from || app.querySelector('.ban'))) return fn();
+  if (from) from.style.viewTransitionName = 'kopf';
+  let done = false; const run = () => { if (done) return; done = true; fn(); };
+  const v = document.startViewTransition(() => {
+    run(); const to = tile(); if (!to) return;
+    to.scrollIntoView({ block: 'center' }); to.style.viewTransitionName = 'kopf'; // zurück: in die Kachel schrumpfen
+  });
+  v.ready.catch(() => {}); v.updateCallbackDone.catch(run); v.finished.finally(() => tile()?.style.removeProperty('view-transition-name'));
+}
+
+/* ---------- Gesten ---------- */
+let mute = 0; // nach einer Geste den nachfolgenden Klick verschlucken
+let drag = null;
+const dragEnd = () => { if (!drag) return; clearTimeout(drag.timer); drag.el.classList.remove('hold'); drag.move?.style.removeProperty('transform'); drag.row?.classList.remove('away'); drag = null; };
+app.addEventListener('pointerdown', e => {
+  dragEnd(); if (e.button || !e.isPrimary) return;
+  const tile = e.target.closest('.mg:not(.demo) .mc'), row = e.target.closest('.visit');
+  if (tile) {
+    drag = { el: tile, x: e.clientX, y: e.clientY }; tile.classList.add('hold');
+    if (tile.dataset.a === 'mode') drag.timer = setTimeout(() => { const m = tile.dataset.v; dragEnd(); mute = Infinity; ui.quick = m; if (store.set.vib) navigator.vibrate?.(12); render(); }, 480);
+  } else if (row && canUndo()) { const s = [...row.querySelectorAll('.slot.set')]; drag = { el: row, row, move: s.at(-1) || row, x: e.clientX, y: e.clientY, k: row.getBoundingClientRect().width / row.offsetWidth }; }
+});
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (Date.now() < mute) mute = Date.now() + 60; }, true); // nur der Klick direkt nach dem Loslassen
+const canUndo = () => store.view === 'train' ? !!store.coach.run?.ev.length : store.view === 'game' && !!store.game?.ev.length;
+addEventListener('pointermove', e => {
+  if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.row) { if (Math.hypot(dx, dy) > 10) dragEnd(); return; }
+  if (!drag.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return dragEnd(); if (Math.abs(dx) < 10) return; drag.on = true; }
+  const d = Math.min(0, dx / drag.k); drag.away = d < -56; drag.move.style.transform = `translateX(${d}px)`; drag.row.classList.toggle('away', drag.away);
+});
+addEventListener('pointerup', () => { if (!drag) return; const { on, away } = drag; dragEnd(); if (on) mute = Date.now() + 60; if (on && away) { wake(); if (store.set.hit) sound()?.tap(); ACT.undo(); } });
+addEventListener('pointercancel', dragEnd);
+app.addEventListener('contextmenu', e => { const m = e.target.closest('.mg:not(.demo) .mc'); if (!m) return; e.preventDefault(); if (m.dataset.a === 'mode' && !ui.quick) { dragEnd(); ui.quick = m.dataset.v; render(); } });
+
+/* ---------- Zurück ---------- */
+// Ein einziger Verlaufseintrag steht für „nicht auf einer Hauptseite“. So gehen Wischen vom Rand und die Zurück-Taste eine Ebene zurück statt aus der App.
+const inner = () => store.view === 'game' || store.view === 'train' || !!store.sub || store.view !== 'home' || !!(ui.ask || ui.quick || ui.match);
+let inside = !!history.state?.in;
+function track() {
+  if (tvTab()) return;
+  try { if (inner() && !inside && (navigator.userActivation?.hasBeenActive ?? true)) { history.pushState({ in: 1 }, ''); inside = true; } else if (!inner() && inside) { inside = false; history.back(); } } catch {}
+}
+addEventListener('popstate', () => {
+  if (history.state?.in) { inside = true; return; } if (location.hash) return;
+  inside = false; if (!inner()) return;
+  if (ui.ask) ACT.no(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
+  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' ? go('home') : ACT.back(); else go('home');
+});
+
 const QUIET = new Set(['miss', 'demo']);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
+  if (Date.now() < mute) return;
+  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
   if (b.disabled) return;
   wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
   ACT[b.dataset.a](b.dataset.v, b.dataset.k);
@@ -824,16 +882,24 @@ function show(x, e) {
   const svg = document.getElementById('board'), lp = document.getElementById('loupe'); if (!svg) return;
   svg.querySelector('.hot').innerHTML = x ? outline(geo(), x) : '';
   lp.hidden = !x; if (!x) return;
-  lp.innerHTML = `${points(x)}<small>${spoken(x)}</small>`;
+  const zoom = e && press?.zoom; lp.classList.toggle('lens', !!zoom);
+  if (zoom) {
+    if (!lp.querySelector('svg')) lp.innerHTML = `<svg class="board">${svg.innerHTML}</svg><i></i><b></b>`;
+    const r = svg.getBoundingClientRect(), u = 1000 / r.width, X = (e.clientX - r.left) * u, Y = (e.clientY - r.top) * u;
+    lp.firstChild.setAttribute('viewBox', `${X - 95} ${Y - 95} 190 190`); lp.querySelector('.hot').innerHTML = outline(geo(), x);
+    lp.lastChild.textContent = `${label(x) === '0' ? 'Miss' : label(x)}${x.m > 1 || x.n === 25 ? ' = ' + points(x) : ''}`;
+  } else lp.innerHTML = `${points(x)}<small>${spoken(x)}</small>`;
   const b = svg.parentNode.getBoundingClientRect();
   const w = svg.parentNode.offsetWidth, k = b.width / w;
-  const px = e ? (e.clientX - b.left) / k : w / 2, py = e ? (e.clientY - b.top) / k - 46 : 70;
-  lp.style.left = Math.min(w - 62, Math.max(62, px)) + 'px'; lp.style.top = py + 'px';
+  const px = e ? (e.clientX - b.left) / k : w / 2, py = e ? (e.clientY - b.top) / k - (zoom ? 54 : 46) : 70;
+  lp.style.left = Math.min(w - (zoom ? 82 : 62), Math.max(zoom ? 82 : 62, px)) + 'px'; lp.style.top = py + 'px';
 }
 app.addEventListener('pointerdown', e => {
   const svg = e.target.closest('#board'); if (!svg || !canThrow() || press || e.button) return;
   const x = hitTest(svg, e); if (!x) return;
-  press = { id: e.pointerId, x }; try { svg.setPointerCapture(e.pointerId); } catch {} show(x, e);
+  press = { id: e.pointerId, x, e, x0: e.clientX, y0: e.clientY };
+  const mine = press; setTimeout(() => { if (press === mine && mine.x) { mine.zoom = true; show(mine.x, mine.e); } }, 220); // kurz tippen wirft sofort, länger halten öffnet die Lupe
+  try { svg.setPointerCapture(e.pointerId); } catch {} show(x, e);
 });
 fanDrag(app);
 // Lebendige Scheibe: neigt sich zum Finger
@@ -843,7 +909,7 @@ app.addEventListener('pointermove', e => {
   h.style.setProperty('--x', f(e.clientX, b.left, b.width)); h.style.setProperty('--y', f(e.clientY, b.top, b.height));
 });
 for (const x of ['pointerleave', 'pointercancel', 'pointerup']) app.addEventListener(x, e => { if (x !== 'pointerup' || e.pointerType !== 'mouse') app.querySelectorAll('.k-live').forEach(h => h.removeAttribute('style')); }, true);
-app.addEventListener('pointermove', e => { const svg = document.getElementById('board'); if (press?.id === e.pointerId && svg) { press.x = hitTest(svg, e); show(press.x, e); } });
+app.addEventListener('pointermove', e => { const svg = document.getElementById('board'); if (press?.id === e.pointerId && svg) { press.x = hitTest(svg, e); press.e = e; if (Math.hypot(e.clientX - press.x0, e.clientY - press.y0) > 9) press.zoom = true; show(press.x, e); } });
 app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); ripple(e.clientX, e.clientY); dartIn(x); } } });
 app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
 app.addEventListener('keydown', e => {

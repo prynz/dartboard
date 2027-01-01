@@ -24,7 +24,9 @@ export function heroCard(h, whole) {
 }
 
 // Motive der Kacheln: eine Serie im Stil des Startbereichs, jedes zeigt die Regel seines Spiels
-export const art = k => `<img src="art/${k}.webp" alt="" draggable="false">`;
+// Uhrzeiger liegen über dem Bild, damit sie sich drehen können. Der Ausschnitt entspricht object-fit:cover.
+const hands = (w, h, x, y, k, fit) => `<svg class="hands" viewBox="0 0 ${w} ${h}" preserveAspectRatio="${fit} slice" aria-hidden="true"><g transform="translate(${x} ${y}) scale(${k})">${[['hh', -58, 125, 19], ['mh', 62, 200, 15]].map(([c, a, n, b]) => `<g class="${c}"><path transform="rotate(${a})" d="M${b * .55} 30L${b} ${-n * .8}L0 ${-n}L${-b} ${-n * .8}L${-b * .55} 30z"/></g>`).join('')}<circle r="19"/><circle class="pin" r="7"/></g></svg>`;
+export const art = k => `<img src="art/${k}.webp" alt="" draggable="false">${k === 'clock' ? hands(580, 672, 385, 628, .8, 'xMidYMin') : ''}`;
 const poster = {
   home(h) {
     const { t, esc, icon, ava, names, desc, me, last, run, cup } = h;
@@ -37,10 +39,10 @@ const poster = {
     <button class="${c.cls}" data-a="${run ? 'resume' : last ? 'start' : 'mode'}" data-v="x01">${c.html}</button>
     <div class="cs">${chip('sub', 'people', 'people', t('people'))}${chip('sub', 'look', 'look', t('look'))}${chip('sub', 'flow', 'flow', t('flow'))}</div>
     <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${card('x01')}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
-    <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div></div>${h.tabs('home')}</div>`;
+    <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div><p class="dim sm holdh">${t('holdH')}</p></div>${h.tabs('home')}</div>`;
   },
-  /** Kopf der Spieleinrichtung: Name riesig Ton in Ton, davor die Scheibe. */
-  banner: (h, name) => `<div class="ban" aria-hidden="true"><b style="${fill(two(name).reduce((x, y) => x.length > y.length ? x : y), .47, 60)}">${two(name)[0]}<br>${two(name)[1] || two(name)[0]}</b>${withDarts(h.board())}</div>`,
+  /** Kopf der Spieleinrichtung: dasselbe Motiv wie auf der Kachel, in voller Farbe. */
+  banner: (h, name, k) => `<div class="ban ${k}" aria-hidden="true"><img src="art/${k}-w.webp" alt="">${k === 'clock' ? hands(1290, 800, 645, 760, 1.7, 'xMidYMax') : ''}</div>`,
 };
 
 const club = {

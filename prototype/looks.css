@@ -51,22 +51,38 @@
 .cs i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--k);background:#a9d46f}.cs button:nth-child(2) i{background:#9cc3f5}.cs button:nth-child(3) i{background:#ffcb4d}.cs button:nth-child(4) i{background:#f5a79c}
 .mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mc{position:relative;height:224px;border-radius:26px;overflow:hidden;background:var(--m);color:var(--k);padding:16px 16px;text-align:left;display:flex;flex-direction:column;isolation:isolate}
-.mc img{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 0;pointer-events:none;transition:transform .25s ease-out;transform-origin:60% 100%}.mc:active img{transform:scale(1.05)}
+.mc img{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 0;pointer-events:none;transition:opacity .2s,scale .25s ease-out;transform-origin:60% 100%}.mc.hold img{scale:1.06}.tint .mc:is(.hold,:active) :is(img,.hands){opacity:1;filter:none;mix-blend-mode:normal}.mc{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.holdh{text-align:center;margin-top:16px}
 .mc b{font:400 27px/1.1 var(--num);text-transform:uppercase}.mc small{font-size:14px;line-height:1.3;font-weight:600;margin-top:4px}
 .mc.cup{grid-column:1/-1;height:160px;padding-right:48%;justify-content:center}.mc.cup img{object-position:100% 0}.mc.cup b{font-size:30px;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .mc.x01{--m:#f9a490}.mc.cricket{--m:#b1cc6a}.mc.coach{--m:#9bc4ef}.mc.clock{--m:#fbc55b}.mc.shanghai{--m:#d6afee}.mc.bobs{--m:#94d3be}.mc.cup{--m:#f5e2c3}
 /* Variante Farbe: Kachelfarbe liegt über dem Bild, das Motiv scheint nur Ton in Ton durch */
 .tint .mc.x01{--m:#f58d78}.tint .mc.cricket{--m:#a6cf52}.tint .mc.coach{--m:#84b8f2}.tint .mc.clock{--m:#ffc43a}.tint .mc.shanghai{--m:#c79df0}.tint .mc.bobs{--m:#74cdb2}.tint .mc.cup{--m:#f0d3a0}
-.tint .mc img{filter:contrast(1.1);mix-blend-mode:luminosity;opacity:.38}
+.tint .mc :is(img,.hands){filter:contrast(1.1);mix-blend-mode:luminosity;opacity:.38}
 /* Einrichtung: Farbfläche bis unter die Statusleiste */
 [data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
 [data-look=poster] .view:has(.ban) .page{padding-top:0}
-.ban{position:relative;height:calc(var(--st) + 206px);margin:0 -16px 20px;background:#7dbb69;overflow:hidden;isolation:isolate}
-.ban b{position:absolute;left:0;right:0;top:calc(var(--st) - 14px);text-align:center;font:400 100px/1.06 var(--num);text-transform:uppercase;color:#66a453;white-space:nowrap}
-.ban .board{position:absolute;width:250px;left:50%;margin-left:-125px;top:calc(var(--st) + 28px);overflow:visible}
-/* Spiel */
+.ban{position:relative;height:calc(var(--st) + 206px);margin:0 -16px 20px;overflow:hidden;view-transition-name:kopf}
+.ban img,.hands{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+.ban .mh{animation:mh 1.3s .2s cubic-bezier(.3,.1,.2,1) backwards}.ban .hh{animation:hh 1.3s .2s cubic-bezier(.3,.1,.2,1) backwards}
+@keyframes mh{from{transform:rotate(-360deg)}}@keyframes hh{from{transform:rotate(-30deg)}}
+.hands{pointer-events:none;fill:#ffd257;filter:drop-shadow(0 2px 2px #0008)}.hands .pin{fill:#18211d}
+.mc .hands{z-index:-1}.mc.clock img{object-position:50% 0;transform-origin:50% 100%}
 [data-look=poster] .card{border-radius:26px;padding:10px 16px}[data-look=poster] .card strong{font-weight:400;font-size:clamp(34px,7.2cqh,58px);line-height:1.12}
 [data-look=poster] .slot{border-radius:26px}[data-look=poster] .slot b{font-size:20px;line-height:1.1}[data-look=poster] .slot.sum b{font-size:28px}
 [data-look=poster] .board text{font-weight:400}
 [data-look=poster] .mt u{font-size:18px}
 [data-look=poster] .tv .pl strong{font-size:150px;line-height:1}[data-look=poster] .tv:has(.cm) .pl strong{font-size:104px}
+
+/* Kachel wird zum Kopf der nächsten Seite (View Transitions, sonst direkter Wechsel) */
+::view-transition-group(kopf){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.05,.15,1)}
+::view-transition-image-pair(kopf){overflow:hidden;border-radius:26px}
+::view-transition-old(kopf),::view-transition-new(kopf){height:100%;width:100%;object-fit:cover;object-position:60% 100%;animation-duration:.42s}
+::view-transition-old(kopf):only-child{animation:kgrow .34s ease-in both}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+@keyframes kgrow{to{transform:scale(1.35);opacity:0}}
+/* Beim Scrollen wächst das Motiv in die Kachel, die Uhr läuft mit */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+.mg:not(.demo) .mc img{animation:grow linear both;animation-timeline:view();animation-range:entry 0% entry 110%}@keyframes grow{from{transform:scale(1.28)}}
+.mg:not(.demo) .mc{view-timeline-name:--k}.mg:not(.demo) .mh{animation:mh linear both;animation-timeline:--k;animation-range:entry 20% cover 42%}.mg:not(.demo) .hh{animation:hh linear both;animation-timeline:--k;animation-range:entry 20% cover 42%}}}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

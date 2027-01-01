@@ -163,7 +163,7 @@ new MutationObserver(() => { if (!on) fab.setAttribute('aria-label', t('open'));
 
 async function load() {
   if (!location.hash.startsWith('#k=')) return;
-  const got = await decode(location.hash.slice(3)); history.replaceState(null, '', location.pathname + location.search);
+  const got = await decode(location.hash.slice(3)); history.replaceState(history.state, '', location.pathname + location.search);
   if (!got.length) return say(t('bad'));
   const had = new Set(db.notes.map(n => n.id)), re = n => n.reduce((a, x) => a + x.replies.length + x.upd, 0), old = re(db.notes); db.notes = merge(db.notes, got, db.gone); save();
   const fresh = db.notes.filter(n => !had.has(n.id)).length; start(); panel = 'list'; ui();
