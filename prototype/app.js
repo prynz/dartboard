@@ -5,7 +5,7 @@ import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
 import { LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
-import { HEROES } from './hero.js';
+import { HEROES, dart } from './hero.js';
 import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
@@ -24,7 +24,7 @@ const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
 const defaults = () => ({
   look: 'poster', looks: {}, values: true, auto: false, view: 'game', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
-  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', tileLook: 'tint', ...MOODS.calm },
+  set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', big: true, tileLook: 'tint', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
   game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
@@ -186,8 +186,10 @@ function react(m, p, mode, force) {
   const nick = m.k === 'match' && !p.bot && person(p.name)?.nick, c = len ? nick : callFor(m, p, mode);
   if (c) say(c, force);
   const big = { 180: '180', perfect: m.darts === 9 ? '9-Darter' : t('perfLeg'), shanghai: 'Shanghai', marks9: t('marks9') }[m.k] || (m.finish >= 100 ? String(m.finish) : '');
-  if (top) celebrate(String(m.score), p.name, 900);
-  if (big) celebrate(big, m.finish >= 100 && m.k !== 'perfect' ? `${t('hf')}, ${p.name}` : p.name, m.k === 'perfect' ? 2800 : 1200);
+  const party = (...a) => showy() && !force ? wait(420, () => celebrate(...a)) : celebrate(...a); // Dart zuerst stecken sehen
+  if (top) party(String(m.score), p.name, 900);
+  if (!big && m.k === 'match' && showy()) party('Game Shot', p.name, 1300);
+  if (big) party(big, m.finish >= 100 && m.k !== 'perfect' ? `${t('hf')}, ${p.name}` : p.name, m.k === 'perfect' ? 2800 : 1200);
 }
 const later = [];
 setInterval(() => { // gelegentlicher leiser Gesang
@@ -204,6 +206,32 @@ function ripple(x, y) {
   e.style.left = (x - b.left) / k + 'px'; e.style.top = (y - b.top) / k + 'px';
   e.animate([{ transform: 'scale(.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => e.remove();
 }
+/* Große Momente: Dart steckt kurz im Feld, Punkte fliegen von der Karte, Sieg bekommt einen Augenblick. Nichts davon sperrt die Eingabe. */
+const showy = () => store.set.big && !calm.matches;
+let tapAt = null, waits = [];
+/** Dart x steckt an der getippten Stelle, sonst in der Mitte des Felds. */
+function stick(x, color) {
+  const at0 = tapAt, svg = document.getElementById('board'); tapAt = null; if (!showy() || !svg || !x.n) return;
+  const g = geo(), b = svg.getBoundingClientRect(), f = fx.getBoundingClientRect(), k = f.width / fx.offsetWidth, a = ORDER.indexOf(x.n) * Math.PI / 10 + (Math.random() - .5) * .12;
+  const r = x.n === 25 ? (x.m === 2 ? 0 : (g.b + g.o) / 2) : x.m === 3 ? (g.t0 + g.t1) / 2 : x.m === 2 ? (g.d0 + g.d1) / 2 : (g.t1 + g.d0) / 2;
+  const [px, py] = at0 ? [(at0.x - b.left) / b.width * 1000, (at0.y - b.top) / b.width * 1000] : at(r, a);
+  const e = spawn('stuck', `<svg viewBox="0 0 1000 1000"><path class="fl" fill-rule="evenodd" d="${segPath(g, x)}"/><g transform="translate(${px} ${py}) scale(.6)"><g class="fly">${dart(0, 0, px > 620 ? -34 : 34, color, `color-mix(in oklab,${color},#000 28%)`, 0)}</g></g></svg>`);
+  e.style.cssText = `left:${(b.left - f.left) / k}px;top:${(b.top - f.top) / k}px;width:${b.width / k}px;height:${b.height / k}px`;
+  setTimeout(() => e.remove(), 1000);
+}
+/** Differenz steigt von jeder Karte auf, deren Stand sich geändert hat. */
+function floats(old) {
+  if (!showy() || S.cfg.mode === 'clock') return;
+  const f = fx.getBoundingClientRect(), k = f.width / fx.offsetWidth;
+  app.querySelectorAll('.card').forEach((c, i) => {
+    const d = S.players[i].score - old[i]; if (!d || !Number.isFinite(d)) return;
+    const b = c.getBoundingClientRect(); if (b.right < f.left + 40 || b.left > f.right - 40) return;
+    const e = spawn('delta', `${d > 0 ? '+' : '−'}${Math.abs(d)}`); e.style.left = (Math.min(b.right, f.right) - f.left) / k - 14 + 'px'; e.style.top = (b.top - f.top) / k + 10 + 'px';
+    setTimeout(() => e.remove(), 950);
+  });
+}
+const wait = (ms, fn) => waits.push(setTimeout(fn, ms));
+const noWait = () => { waits.forEach(clearTimeout); waits = []; };
 function toast(text) {
   fx.querySelectorAll('.toast').forEach(e => e.remove());
   const e = spawn('toast', esc(text)); setTimeout(() => e.remove(), 1900);
@@ -224,8 +252,8 @@ function countUp(old) { // Punktestand läuft weich auf den neuen Wert
   if (calm.matches) return;
   app.querySelectorAll('.card strong').forEach((el, i) => {
     const a = +old[i], b = +el.textContent; if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return;
-    const t0 = performance.now(), job = { on: true }; counts.push(job); el.textContent = a;
-    const step = now => { if (!job.on) return; const k = Math.min(1, (now - t0) / 320); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    const t0 = performance.now(), ms = showy() ? 520 : 320, job = { on: true }; counts.push(job); el.textContent = a;
+    const step = now => { if (!job.on) return; const k = Math.min(1, (now - t0) / ms); el.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
 }
@@ -280,8 +308,13 @@ const spoken = x => !x.n ? 'Miss' : x.n === 25 ? (x.m === 2 ? 'Bull' : 'Single B
 let S = null, T = null, own = 0, edit = null, sheet = true, timer = 0, cursor = null, ui = {};
 const title = c => c.mode === 'x01' ? String(c.start) : c.mode === 'cricket' && c.cut ? 'Cut Throat' : NAMES[c.mode];
 function afterThrow() {
-  sheet = true; render();
+  const old = S.players.map(p => p.score), won = S.phase !== 'over', slow = showy();
+  noWait(); sheet = !slow; render();
+  const end = won && S.phase === 'over';
+  if (S.event !== 'bust') floats(old); else if (slow) app.querySelector('.card.cur')?.animate([0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 340 });
   const m = moment(S); if (m) react(m, S.players[m.p], S.cfg.mode);
+  // Sieg: erst der steckende Dart, dann der Auftritt, dann das Ergebnis
+  if (slow) end ? wait(1900, () => { sheet = true; if (store.view === 'game') render(); }) : sheet = true;
 }
 function dartIn(x) {
   if (store.view === 'train') return trainDart(x);
@@ -289,7 +322,7 @@ function dartIn(x) {
   if (edit !== null) { g.ev = correct(g.cfg, g.ev, edit, x); edit = null; }
   else if (S.phase === 'throw') g.ev.push(x);
   else return;
-  feel(x); afterThrow();
+  feel(x); stick(x, colorsOf(S.players)[S.cur]); afterThrow();
 }
 function feel(x) {
   if (store.set.vib) try { navigator.vibrate?.(x.m > 1 ? [10, 30, 14] : 12); } catch {}
@@ -317,7 +350,7 @@ function schedule() {
   if (store.view === 'train' && T.phase === 'next' && store.auto && !ui.ask) timer = setTimeout(next, 1800);
   if (store.view !== 'game' || edit !== null || ui.ask) return;
   const bot = S.players[S.cur].bot;
-  if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
+  if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); stick(x, colorsOf(S.players)[S.cur]); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
   else if ((S.phase === 'next' && (bot || store.auto)) || (S.phase === 'legwon' && S.players.every(p => p.bot))) timer = setTimeout(next, 1800);
 }
 const roundInfo = () => {
@@ -339,6 +372,7 @@ function message(sug) {
   const p = S.players[S.cur], l = 3 - S.visit.darts.length;
   if (edit !== null) return ['bad', t('mEdit', edit + 1)];
   if (S.event === 'bust') return ['bad', t('mBust', p.score)];
+  if (S.phase === 'over' && S.players[S.winner]) return ['good', t('wins', esc(S.players[S.winner].name))];
   if (S.event === 'out') return ['bad', t('mOut', esc(p.name))];
   if (S.event === 'set') return ['good', t('mSet', esc(p.name))];
   if (S.event === 'leg') return ['good', t('mLeg', esc(p.name))];
@@ -355,7 +389,7 @@ function message(sug) {
 }
 const topTools = () => `<button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${store.set.on}" aria-label="${t('sound')}">${icon(store.set.on ? 'sound' : 'mute')}</button>
     <button class="sw" role="switch" data-a="values" aria-checked="${store.values}">${t('values')}<i></i></button>`;
-const boardArea = (active, aim, free) => `<div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim, cls: free ? '' : 'lock', attrs: `id="board" tabindex="0" role="application" aria-label="${t('board')}"` })}<div id="loupe" hidden></div></div>`;
+const boardArea = (active, aim, free, hot = '') => `<div class="bwrap">${boardSVG({ g: geo(), values: store.values, active, aim, cls: (free ? '' : 'lock') + hot, attrs: `id="board" tabindex="0" role="application" aria-label="${t('board')}"` })}<div id="loupe" hidden></div></div>`;
 const actBar = (canUndo, free, act, off, text) => `<div class="act${store.set.hand === 'left' ? ' l' : ''}"><button class="btn" data-a="undo" aria-label="${t('undo')}" ${canUndo ? '' : 'disabled'}>${icon('undo')}</button>
     <button class="btn" data-a="miss" ${free ? '' : 'disabled'}>Miss 0</button><button class="btn go" data-a="${act}" ${off ? 'disabled' : ''}>${text}</button></div>`;
 function gameView() {
@@ -379,7 +413,7 @@ function gameView() {
     return `<div data-key="e${i}" class="slot${i === n && S.phase === 'throw' ? ' now' : ''}${g ? ' ghost' : ''}"><b>${g ? label(g) : ''}</b><small>${g ? t('tip') : 'Dart ' + (i + 1)}</small></div>`;
   }).join('')}<div class="slot sum"><b>${v.bust ? 0 : c.mode === 'clock' ? '+' + v.score : v.score}</b><small>${t(c.mode === 'clock' ? 'hits' : 'visit')}</small></div></div>
   <div class="msg ${mc}" role="status">${mt}</div>
-  ${boardArea(active, edit === null && c.mode === 'x01' ? sug[0] : null, free)}
+  ${boardArea(active, edit === null && c.mode === 'x01' ? sug[0] : null, free, edit === null && c.mode === 'x01' && sug.length ? sug.length === 1 ? ' co last' : ' co' : '')}
   ${actBar(store.game.ev.length, free, S.phase === 'over' ? 'result' : 'next', S.phase === 'throw' || edit !== null, main)}
   </div>${S.phase === 'over' && sheet && edit === null ? resultSheet() : ''}`;
 }
@@ -565,7 +599,7 @@ function trainSheet() {
 const callTarget = () => { if (T.phase === 'throw' && T.rem && !T.darts.length) sayNum(T.rem); };
 function trainDart(x) {
   if (T.phase !== 'throw') return;
-  store.coach.run.ev.push(x); feel(x); render();
+  store.coach.run.ev.push(x); feel(x); stick(x, store.people[0].color); render();
   if (T.phase === 'throw') return;
   const r = T.res[T.i], crowd = store.set.crowd && sound();
   if (T.event === 'hit') { say(store.set.callLang === 'en' ? 'Game shot!' : 'Game Shot!'); if (crowd) crowd.cheer(1); }
@@ -622,7 +656,7 @@ function soundView() {
   ${flag('flag', 'crowd', s.crowd, t('sCrowd'), t('sCrowdHint'))}${slider('amb', s.amb, t('sAmb'))}${flag('flag', 'chant', s.chant, t('sChant'), t('sChantHint'))}</div></details>
   <p class="dim sm" style="margin-top:16px">${t('proto')}</p>`);
 }
-const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>
+const flowView = () => sub('flow', t('flow'), `<div class="rows">${flag('values', '', store.values, t('vals'), t('valsHint'))}${flag('flag', 'hint', store.set.hint, t('tips'), t('tipsHint'))}${flag('flag', 'own', store.set.own, t('own'), t('ownHint'))}${flag('auto', '', store.auto, t('auto'), t('autoHint'))}${flag('flag', 'big', store.set.big, t('big'), t('bigHint'))}${flag('flag', 'vib', store.set.vib, t('vib'), t('vibHint'))}${optRow(t('hand'), t('handHint'), seg('pref', 'hand', store.set.hand, [['left', t('left')], ['right', t('right')]]))}</div>
   <h2>${t('gT')}</h2><div class="rows">${['gHold', 'gSwipe', 'gLens', 'gBack'].filter(k => k !== 'gHold' || store.look === 'poster').map(k => `<div class="row"><span><b>${t(k)}</b><small>${t(k + 'H')}</small></span></div>`).join('')}</div>`);
 const nHist = () => store.history.length + store.coach.sessions.length;
 const dataView = () => sub('data', t('data'), `<p class="dim" style="margin-bottom:16px">${t('dataHint')}</p><div class="rows"><button class="row" data-a="delhist" ${nHist() ? '' : 'disabled'}><span><b>${t('delH')}</b></span><span class="val">${nHist()}</span></button><button class="row" data-a="reset"><span><b style="color:var(--bad)">${t('delA')}</b></span></button></div>`);
@@ -681,6 +715,7 @@ function render() {
   kids(app, tpl.content);
   if (document.documentElement.classList.contains('tv-on')) drawTv();
   app.dataset.v = store.view;
+  app.classList.toggle('big', store.set.big);
   if (store.view === 'game') {
     if (wasGame) countUp(old);
     const row = app.querySelector('.cards'), cur = app.querySelector('.card.cur');
@@ -876,7 +911,7 @@ if (store.game) try { own = costs(coachData(false).an); } catch {}
 let press = null;
 app.addEventListener('mousedown', e => { if (e.target.closest('#board')) e.preventDefault(); }); // kein Fokusrahmen beim Tippen
 // Jede Berührung beendet die Animation sofort, niemand muss warten
-addEventListener('pointerdown', () => fx.querySelectorAll('.cele').forEach(e => e.remove()), true);
+addEventListener('pointerdown', () => { fx.querySelectorAll('.cele').forEach(e => e.remove()); if (waits.length) { noWait(); if (!sheet) wait(250, () => { sheet = true; if (store.view === 'game') render(); }); } }, true);
 const canThrow = () => store.view === 'train' ? T?.phase === 'throw' : store.view === 'game' && (edit !== null || (S?.phase === 'throw' && !S.players[S.cur].bot));
 function show(x, e) {
   const svg = document.getElementById('board'), lp = document.getElementById('loupe'); if (!svg) return;
@@ -910,7 +945,7 @@ app.addEventListener('pointermove', e => {
 });
 for (const x of ['pointerleave', 'pointercancel', 'pointerup']) app.addEventListener(x, e => { if (x !== 'pointerup' || e.pointerType !== 'mouse') app.querySelectorAll('.k-live').forEach(h => h.removeAttribute('style')); }, true);
 app.addEventListener('pointermove', e => { const svg = document.getElementById('board'); if (press?.id === e.pointerId && svg) { press.x = hitTest(svg, e); press.e = e; if (Math.hypot(e.clientX - press.x0, e.clientY - press.y0) > 9) press.zoom = true; show(press.x, e); } });
-app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); ripple(e.clientX, e.clientY); dartIn(x); } } });
+app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); if (showy()) tapAt = { x: e.clientX, y: e.clientY }; else ripple(e.clientX, e.clientY); dartIn(x); tapAt = null; } } });
 app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
 app.addEventListener('keydown', e => {
   if (e.target.id !== 'board' || !canThrow()) return;
