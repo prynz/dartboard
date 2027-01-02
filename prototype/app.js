@@ -10,7 +10,8 @@ import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 import { isIOS, Speaker } from './ios.js';
-import { sync as syncNight, rename as renameGuest, key as guestKey } from './season.js';
+import { sync as syncNight, table as seasonTable, places, rename as renameGuest, key as guestKey } from './season.js';
+import { drawCard, photo } from './card.js';
 import { pack, unpack, fileName, MAX_BYTES } from './backup.js';
 
 /* ---------- Daten ---------- */
@@ -408,7 +409,7 @@ function gameView() {
   const main = S.phase === 'throw' ? (p.bot ? t('botThrows') : t('dartOf', n + 1)) : S.phase === 'over' ? t('result') : S.phase === 'legwon' ? t('nextLeg') : S.players.length > 1 ? t('next', esc(S.players[after].name)) : t('nextVisit');
   return `<div class="view" data-key="game" style="--c:${cs[S.cur]}">
   <div class="top"><button class="ico" data-a="home" aria-label="${t('back')}">${icon('back')}</button>
-    <div><b>${title(c)}${c.mode === 'x01' ? ' ' + { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] : ''}</b><small class="dim">${roundInfo()}</small></div>
+    <div><b>${full(c)}</b><small class="dim">${roundInfo()}</small></div>
     ${topTools()}</div>
   <div class="cards">${S.players.map((q, i) => `<div class="card${i === S.cur ? ' cur' : ''}${q.out ? ' gone' : ''}" style="--c:${cs[i]}"><div class="nm">${esc(q.name)}</div><strong>${c.mode === 'clock' ? tgt(q.target) : q.score}</strong><div class="subl">${cardSub(q)}</div></div>`).join('')}</div>
   ${c.mode === 'cricket' ? cricketTable(cs) : ''}
@@ -435,7 +436,7 @@ function rowsFor(s) {
 }
 const statTable = s => `<div style="overflow-x:auto"><table><tr><th></th>${s.players.map(p => `<th>${esc(p.name)}</th>`).join('')}</tr>${rowsFor(s).map(([k, vs]) => `<tr><td>${k}</td>${vs.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const headline = s => s.draw ? t('draw') : s.players.length === 1 ? t(s.players[0].out ? 'out1' : 'done1') : t(s.visit.shanghai ? 'shang' : 'wins', esc(s.players[s.winner].name));
-const resultSheet = () => `<div class="sheet" data-key="result"><div role="dialog" aria-label="${t('result')}"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button>${inCup() ? `<button class="btn go" data-a="cup">${t('kTo')}</button></div>` : `<button class="btn go" data-a="rematch">${t('rematch')}</button></div><button class="btn w" style="margin-top:8px" data-a="home">${t('overview')}</button>`}</div></div>`;
+const resultSheet = () => `<div class="sheet" data-key="result"><div role="dialog" aria-label="${t('result')}"><h2>${headline(S)}</h2><p class="dim">${title(S.cfg)}</p>${statTable(S)}<div class="two"><button class="btn line" data-a="undo">${icon('undo')} ${t('lastDart')}</button>${inCup() ? `<button class="btn go" data-a="cup">${t('kTo')}</button></div><button class="btn w" style="margin-top:8px" data-a="card" data-v="match">${t('cardB')}</button>` : `<button class="btn go" data-a="rematch">${t('rematch')}</button></div><div class="two" style="margin-top:8px"><button class="btn" data-a="card" data-v="match">${t('cardB')}</button><button class="btn" data-a="home">${t('overview')}</button></div>`}</div></div>`;
 
 /* ---------- Bausteine ---------- */
 const seg = (act, k, cur, opts) => { const i = opts.findIndex(o => o[0] === cur); return `<div class="segc${i < 0 ? ' no' : ''}" style="--n:${opts.length};--i:${Math.max(0, i)}">${opts.map(([v, x]) => `<button data-a="${act}" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${cur === v}">${x}</button>`).join('')}</div>`; };
@@ -674,6 +675,32 @@ async function backup() {
   const a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000); done();
 }
+/* Ergebnisbild: liegt als Datei bereit, bevor geteilt wird, denn Teilen klappt nur direkt beim Tippen. */
+const full = c => title(c) + (c.mode === 'x01' ? ' ' + { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] : '');
+function cardModel(kind) {
+  const brand = store.pub.name.trim(), names = (a, n) => a.map(p => p.name).join(', ').slice(0, n);
+  if (kind === 'season') { const s = store.seasons[ui.season ?? store.seasons.length - 1] || store.seasons.at(-1), rows = seasonTable(s); return { kicker: t('sTitle'), title: s.name, rows: rows.slice(0, 8).map(p => [p.rank, p.name, p.points]), darts: [{ n: 20, m: 3 }], brand, date: day(Date.now()) }; }
+  if (kind === 'cup') { const c = store.cup, pl = places(c), list = c.players.map((p, i) => ({ name: p.name, place: pl[i] })).sort((a, b) => a.place - b.place), st = cupView(c).podium.length;
+    return { kicker: c.name, title: list[0].name, sub: t('cardWon', c.players.length), rows: list.slice(1, Math.max(3, st)).map(p => [p.place, p.name, '']), darts: [{ n: 20, m: 3 }, { n: 20, m: 3 }, { n: 20, m: 3 }], brand, date: day(c.id) }; }
+  const w = S.winner !== null ? S.players[S.winner] : S.players[0], x = w.st, c = S.cfg, rest = S.players.filter(p => p !== w), duo = S.players.length === 2 && (c.legs > 1 || c.sets > 1);
+  const stats = c.mode === 'x01' ? [[num(x.pts / x.darts * 3), t('sAvg')], x.hiFin ? [x.hiFin, t('sHf')] : [x.darts, t('sDarts')], x.s180 ? [x.s180, t('k180')] : [x.hiVisit, t('sBest')]]
+    : c.mode === 'cricket' ? [[w.score, t('sPts')], [num(x.marks / x.darts * 3, 2), t('sMpr')], [x.darts, t('sDarts')]] : [[w.score, t(c.mode === 'clock' ? 'sNum' : 'sPts')], [num(x.target / x.darts * 100, 0) + ' %', t('sRate')], [x.darts, t('sDarts')]];
+  const k = c.sets > 1 ? 'sets' : 'legs', sub = S.draw ? names(S.players, 60) : !rest.length ? t(w.out ? 'out1' : 'done1') : duo ? t('cardDuo', w[k], rest[0][k], rest[0].name) : t('cardVs', names(rest, 50));
+  return { kicker: c.cup && store.cup?.id === c.cup.id ? `${store.cup.name}, ${full(c)}` : full(c), title: S.draw ? t('draw') : w.name, sub, stats, darts: S.visit.darts, brand, date: day(store.game.id || Date.now()) };
+}
+async function makeCard() {
+  const k = ui.card, run = k.run = (k.run || 0) + 1, poster = store.look === 'poster';
+  let logo = null; if (store.pub.logo) { logo = new Image(); logo.src = store.pub.logo; try { await logo.decode(); } catch { logo = null; } }
+  const blob = await drawCard(k.format, k.model, { colors: THEMES[store.set.theme], board: BOARDS[store.set.board], logo, photo: k.photo, num: poster ? '"Anton"' : '"Familjen Grotesk"', numWeight: poster ? 400 : 700, body: poster ? '"Figtree"' : '"Familjen Grotesk"', upper: poster }).catch(() => null);
+  if (ui.card !== k || run !== k.run) return;
+  if (!blob) { ui.card = null; render(); return toast(t('cardBad')); }
+  if (k.url) URL.revokeObjectURL(k.url); k.url = URL.createObjectURL(blob); k.file = new File([blob], `wurflinie-${k.kind}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type }); render();
+}
+const cardSheet = k => `<div class="sheet" data-key="card"><div role="dialog" aria-label="${t('cardB')}"><div class="qh"><h2>${t('cardB')}</h2><button class="ico" data-a="cardx" aria-label="${t('close')}">${icon('x')}</button></div>
+  <div class="cardv ${k.format}">${k.url ? `<img src="${k.url}" alt="${t('cardB')}: ${esc(k.model.title)}">` : ''}</div>
+  ${seg('cardf', '', k.format, [['post', t('cardPost')], ['story', t('cardStory')]])}
+  <div class="two" style="margin-top:10px"><button class="btn" data-a="cardp">${t(k.photo ? 'cardPx' : 'cardP')}</button><button class="btn go" data-a="cards" ${k.file ? '' : 'disabled'}>${t('cardGo')}</button></div>
+  <p class="dim sm" style="margin-top:10px">${t(pwa ? 'cardH' : 'cardHold')}</p></div></div>`;
 let picker = null;
 function chooseFile(accept, fn) {
   picker?.remove(); picker = document.createElement('input'); picker.type = 'file'; picker.accept = accept; picker.hidden = true; document.body.append(picker);
@@ -759,7 +786,7 @@ function render() {
   if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
   const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
-  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.quick ? quickSheet(ui.quick) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
+  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.quick ? quickSheet(ui.quick) : '') + (ui.card ? cardSheet(ui.card) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
   kids(app, tpl.content);
   if (document.documentElement.classList.contains('tv-on')) drawTv();
   app.dataset.v = store.view;
@@ -884,6 +911,15 @@ const ACT = {
     if (navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast(t('sCopied')); } catch { toast(t('sNoCopy')); }
   },
+  card(v) { ui.card = { kind: v, format: 'post', model: cardModel(v) }; render(); makeCard(); }, cardx() { if (ui.card?.url) URL.revokeObjectURL(ui.card.url); ui.card = null; render(); },
+  cardf(v) { ui.card.format = JSON.parse(v); ui.card.file = null; render(); makeCard(); },
+  cardp() { const k = ui.card; if (k.photo) { k.photo = null; k.file = null; render(); return makeCard(); } chooseFile('image/*', async f => { const p = await photo(f); if (!p) return toast(t('pBad')); if (ui.card !== k) return; k.photo = p; k.file = null; render(); makeCard(); }); },
+  async cards() {
+    const f = ui.card?.file; if (!f) return;
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
+    if (!pwa) return toast(t('cardHold'));
+    const a = document.createElement('a'), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast(t('cardOk'));
+  },
   plogo() { chooseFile('image/*', async f => { const l = await shrink(f); if (!l) return toast(t('pBad')); store.pub.logo = l; render(); }); }, plogox() { store.pub.logo = ''; render(); },
   ktv: () => dispatchEvent(new CustomEvent('tv-toggle')),
   who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
@@ -933,7 +969,7 @@ app.addEventListener('contextmenu', e => { const m = e.target.closest('.mg:not(.
 
 /* ---------- Zurück ---------- */
 // Ein einziger Verlaufseintrag steht für „nicht auf einer Hauptseite“. So gehen Wischen vom Rand und die Zurück-Taste eine Ebene zurück statt aus der App.
-const inner = () => store.view === 'game' || store.view === 'train' || !!store.sub || store.view !== 'home' || !!(ui.ask || ui.quick || ui.match);
+const inner = () => store.view === 'game' || store.view === 'train' || !!store.sub || store.view !== 'home' || !!(ui.ask || ui.card || ui.quick || ui.match);
 let inside = !!history.state?.in;
 function track() {
   if (tvTab()) return;
@@ -942,7 +978,7 @@ function track() {
 addEventListener('popstate', () => {
   if (history.state?.in) { inside = true; return; } if (location.hash) return;
   inside = false; if (!inner()) return;
-  if (ui.ask) ACT.no(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
+  if (ui.ask) ACT.no(); else if (ui.card) ACT.cardx(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
   else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
 });
 
@@ -950,7 +986,7 @@ const QUIET = new Set(['miss', 'demo']);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (Date.now() < mute) return;
-  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
+  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.card) ACT.cardx(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
   if (b.disabled) return;
   wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
   ACT[b.dataset.a](b.dataset.v, b.dataset.k);

@@ -49,7 +49,7 @@ export function cupUi(h) {
   function overview() {
     const c = store().cup, v = view(c), live = running(c), m = live ? v.find(live) : v.queue[0], b = best(c);
     return sub('cup', esc(c.name), `<p class="dim" style="margin-bottom:14px">${title(c.cfg)}, ${t('kLegsTo', c.cfg.legs)} · ${t('kPlayed', v.played, v.total)}</p>
-    ${v.done ? `<div class="plan"><h2 style="text-align:center">${t('wins', nm(c, v.podium[0]))}</h2>${podium(c, v)}</div>`
+    ${v.done ? `<div class="plan"><h2 style="text-align:center">${t('wins', nm(c, v.podium[0]))}</h2>${podium(c, v)}<button class="btn go" style="margin-top:14px" data-a="card" data-v="cup">${t('cardB')}</button></div>`
       : m ? `<button class="card0" style="margin-top:0" data-a="${live ? 'resume' : 'kmatch'}" data-v="${m.id}"><span><small>${live ? t('kLive') : t('kNext')} · ${roundOf(v, m)}</small><b>${nm(c, m.a)} – ${nm(c, m.b)}</b></span>${icon('fwd')}</button>` : ''}
     <div class="rows" style="margin-top:12px">${h.link('ktv', '', 'tv', t('kTv'), '')}${h.flag('kcounts', '', !!c.season, t('sFlag'), t(c.season && v.done ? 'sIn' : 'sFlagH'))}</div>
     ${c.format === 'league' ? `<h2>${t('kTable')}</h2><div class="scroll">${league(c, v)}</div><h2>${t('kMatches')}</h2><div class="lm">${v.rounds.map(r => r.matches.map(x => box(c, x, live, live ? null : v.queue[0]?.id, 'button')).join('')).join('')}</div>` : `<h2>${t('kTree')}</h2>${bracket(c, v, live, 'button')}`}

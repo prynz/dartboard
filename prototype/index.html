@@ -107,6 +107,8 @@ details>.in{padding:0 16px 14px;animation:fade .3s}details>.rows{animation:fade 
 .board .off{opacity:.24}.board .ol{fill:none;stroke-linejoin:round;pointer-events:none}
 .board.lock{opacity:.5}
 #loupe{position:absolute;z-index:3;pointer-events:none;background:#fff;color:#1b1220;border-radius:16px;padding:6px 16px 7px;text-align:center;transform:translate(-50%,-100%);font:800 40px/1 var(--num);box-shadow:0 8px 24px #0007}
+/* Ergebnisbild */
+.cardv{display:grid;place-items:center;height:min(46cqh,440px);margin:12px 0 14px}.cardv img{max-width:100%;max-height:min(46cqh,440px);border-radius:14px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
 /* Große Momente */
 .stuck{position:absolute}.stuck svg{width:100%;height:100%;overflow:visible;display:block}.stuck .fl{fill:#fff;opacity:0;animation:hitfl .45s .09s ease-out}.stuck .fly{animation:flyin .12s cubic-bezier(.4,0,1,.7) backwards,sway .4s .12s ease-out,gone .25s .7s ease-in forwards}
 @keyframes flyin{from{transform:translate(260px,420px) scale(1.9);opacity:0}}@keyframes sway{0%{transform:rotate(0)}25%{transform:rotate(5deg)}55%{transform:rotate(-3deg)}80%{transform:rotate(1deg)}}@keyframes gone{to{opacity:0;transform:translate(20px,60px)}}@keyframes hitfl{from{opacity:.8}}
