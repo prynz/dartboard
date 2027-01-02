@@ -27,11 +27,25 @@ export function heroCard(h, whole) {
 // Uhrzeiger liegen über dem Bild, damit sie sich drehen können. Der Ausschnitt entspricht object-fit:cover.
 const hands = (w, h, x, y, k, fit) => `<svg class="hands" viewBox="0 0 ${w} ${h}" preserveAspectRatio="${fit} slice" aria-hidden="true"><g transform="translate(${x} ${y}) scale(${k})">${[['hh', -58, 125, 19], ['mh', 62, 200, 15]].map(([c, a, n, b]) => `<g class="${c}"><path transform="rotate(${a})" d="M${b * .55} 30L${b} ${-n * .8}L0 ${-n}L${-b} ${-n * .8}L${-b * .55} 30z"/></g>`).join('')}<circle r="19"/><circle class="pin" r="7"/></g></svg>`;
 export const art = k => `<img class="tn" src="art/${k}-t.webp" alt="" draggable="false"><img class="or" src="art/${k}.webp" alt="" draggable="false">${k === 'clock' ? hands(580, 672, 385, 628, .8, 'xMidYMin') : ''}`;
-/** Kachel X01 zum Durchwischen: das Bild bleibt, die erste Ziffer rollt wie ein Zählwerk (101, 301, 501, 701). --pg ist die Lage (auch zwischen zwei Seiten), Gesten in app.js. */
-export const STARTS = [101, 301, 501, 701];
-const pager = ({ t, setup }) => { const at = Math.max(0, STARTS.indexOf(setup.start)); return `<button class="mc x01 pg" data-a="mode" data-v="x01" style="--pg:${at}" aria-label="X01, ${setup.start}: ${t(`x${setup.start}`)}. ${t('pgHint')}">
-  ${art('x01')}<span class="pt"><u>X01</u><span class="pd">${STARTS.map((_, i) => `<i data-p="${i}"></i>`).join('')}<em></em></span></span>
-  <b><span class="pn">${STARTS.map((n, i) => `<i style="--i:${i}">${String(n)[0]}</i>`).join('')}</span>01</b><span class="px">${STARTS.map((n, i) => `<small style="--i:${i}">${t(`x${n}`)}</small>`).join('')}</span></button>`; };
+/** Kacheln zum Durchwischen: Liste im Speicher, Feld, Werte und Textschlüssel. Ist der Wert eine Zahl (num), rollt sie groß wie ein Zählwerk, sonst rollt die Variante über dem Namen. */
+export const PAGES = {
+  x01: { at: 'setup', key: 'start', vals: [101, 301, 501, 701], text: ['x101', 'x301', 'x501', 'x701'], num: n => String(n)[0], tail: () => '01' },
+  cricket: { at: 'setup', key: 'cut', vals: [false, true], text: ['pgCut0', 'pgCut1'], name: () => ['Standard', 'Cut Throat'] },
+  clock: { at: 'setup', key: 'field', vals: ['any', 'double'], text: ['pgAny', 'pgDbl'], name: t => [t('anyField'), t('onlyD')] },
+  shanghai: { at: 'setup', key: 'rounds', vals: [7, 10, 20], text: ['pgR7', 'pgR10', 'pgR20'], num: String, tail: t => `<s>${t('rounds')}</s>` },
+  coach: { at: 'coach', key: 'min', vals: [5, 10, 20], text: ['pgM5', 'pgM10', 'pgM20'], num: String, tail: t => `<s>${t('pgMin')}</s>` },
+  cup: { at: 'cupSetup', key: 'format', vals: ['ko', 'league'], text: ['kRow', 'pgLeague'], name: t => [t('kKo'), t('kLeague')] },
+};
+// Breite einer Zahl in em der Schrift Anton: die 1 ist schmaler. Zwischen zwei Seiten wächst die Breite mit.
+const wide = x => [...x].reduce((a, c) => a + (c === '1' ? .331 : .494), 0);
+const grow = w => `calc(${(w[0] + .16).toFixed(3)}em${w.slice(1).map((x, i) => ` + ${(x - w[i]).toFixed(3)}em*clamp(0,var(--pg) - ${i},1)`).join('')})`;
+const pager = ({ t, names, store }, k, name = names[k]) => {
+  const p = PAGES[k], cur = store[p.at][p.key], at = Math.max(0, p.vals.indexOf(cur)), roll = (a, tag) => a.map((x, i) => `<${tag} style="--i:${i}">${x}</${tag}>`).join('');
+  const nums = p.num && p.vals.map(p.num), vars = p.name?.(t), say = vars ? vars[at] : p.vals[at] + (k === 'shanghai' ? ' ' + t('rounds') : k === 'coach' ? ' ' + t('pgMin') : '');
+  return `<button class="mc ${k} pg${nums ? ' pz' : ''}" data-a="${k === 'cup' || k === 'coach' ? k : 'mode'}" data-v="${k}" style="--pg:${at}" aria-label="${name}, ${say}: ${t(p.text[at])}. ${t('pgHint')}">
+  ${art(k)}<span class="pt">${nums ? `<u>${name}</u>` : `<span class="px">${roll(vars, 'small')}</span>`}<span class="pd">${p.vals.map((_, i) => `<i data-p="${i}"></i>`).join('')}<em></em></span></span>
+  <b>${nums ? `<span class="pn" style="width:${grow(nums.map(wide))}">${roll(nums, 'i')}</span>${p.tail(t)}` : name}</b><span class="px">${roll(p.text.map(x => t(x)), 'small')}</span></button>`;
+};
 const poster = {
   home(h) {
     const { t, esc, icon, ava, names, desc, me, last, run, cup } = h;
@@ -43,8 +57,8 @@ const poster = {
     return `<div class="view" data-key="home-poster"><div class="page"><div class="ph"><button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${h.sound}" aria-label="${t('sound')}">${icon(h.sound ? 'sound' : 'mute')}</button><b>Wurflinie</b><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
     <button class="${c.cls}" data-a="${run ? 'resume' : last ? 'start' : 'mode'}" data-v="x01">${c.html}</button>${run ? `<button class="endg" data-a="endgame">${icon('x')}${t('lvEnd')}</button>` : ''}
     <div class="cs">${chip('sub', 'people', 'people', t('people'))}${chip('sub', 'look', 'look', t('look'))}${chip('sub', 'flow', 'flow', t('flow'))}</div>
-    <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${pager(h)}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
-    <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div><p class="dim sm holdh">${t('holdH')}</p></div>${h.tabs('home')}</div>`;
+    <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${pager(h, 'x01')}${pager(h, 'cricket')}${cup ? `<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${esc(cup.name)}</b><small>${h.cupInfo()}</small></button>` : pager(h, 'cup', t('kTitle'))}</div>
+    <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${!h.minutes() ? `<button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>` : pager(h, 'coach', t('coach'))}${pager(h, 'clock')}${pager(h, 'shanghai')}${card('bobs')}</div><p class="dim sm holdh">${t('holdH')}</p></div>${h.tabs('home')}</div>`;
   },
   /** Kopf der Spieleinrichtung: dasselbe Motiv wie auf der Kachel, in voller Farbe. */
   banner: (h, name, k) => `<div class="ban ${k}" aria-hidden="true"><img src="art/${k}-w.webp" alt="">${k === 'clock' ? hands(1290, 800, 645, 760, 1.7, 'xMidYMax') : ''}</div>`,

@@ -4,7 +4,7 @@ import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
-import { STARTS, LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
+import { PAGES, LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
 import { HEROES, dart } from './hero.js';
 import { scrolling } from './scroll.js';
 import { fanSync, fanPick, fanDrag } from './fan.js';
@@ -475,10 +475,11 @@ function lastVisit() {
 /** Bausteine, aus denen ein Design eigene Ansichten baut. */
 const lookKit = () => {
   const g = store.game, run = g && replay(g.cfg, g.ev).phase !== 'over' ? g : null;
-  return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
+  return { t, esc, icon, ava, title, tabs, tile: TILE, names: NAMES, desc: k => MODE_TEXT[k][0][li()], me: store.people[0], setup: store.setup, store, last: store.setup.players.length ? store.setup.players : null, run, cup: store.cup, sound: store.set.on,
     state: run && (S = replay(run.cfg, run.ev)), li: li(), num, people: store.people.length, folk: () => store.people.slice(1, 5), stats: () => { const r = collect(store.people[0].name); return r.name === store.people[0].name ? r : { hits: {}, pts: 0, darts: 0 }; },
     days: () => week(coachData().sessions.map(r => r.id), Date.now()), streak: () => streak(coachData().sessions.map(r => r.id), Date.now()),
-    goal: () => t('cMin', store.coach.min), cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
+    goal: () => t('cMin', store.coach.min), minutes: () => !store.coach.run && todayPlan(coachData())[0].type !== 'check', // die erste Einheit ist ein fester Test
+    cupInfo: () => { if (!store.cup) return t('aPlan'); const v = cupView(store.cup); return `${v.played}/${v.total}`; },
     tiles: store.set.tileLook, hero: store.set.hero, visit: lastVisit, score: p => S.cfg.mode === 'clock' ? tgt(p.target) : p.score, round: roundInfo,
     board: () => boardSVG({ g: GEO.classic, values: false, attrs: 'aria-hidden="true"' }) };
 };
@@ -978,11 +979,12 @@ function morphTo(k, fn) {
 /* ---------- Gesten ---------- */
 let mute = 0; // nach einer Geste den nachfolgenden Klick verschlucken
 let drag = null;
-/** Wischbare Kachel: auf Seite i stellen und den Startwert übernehmen. */
+/** Wischbare Kachel: auf Seite i stellen und den Wert übernehmen (Einstellungen in PAGES). */
+const pageOf = el => PAGES[el.dataset.v], pageAt = el => { const p = pageOf(el); return Math.max(0, p.vals.indexOf(store[p.at][p.key])); };
 function flip(el, i) {
-  i = Math.max(0, Math.min(STARTS.length - 1, i)); el.classList.remove('drag'); el.style.setProperty('--pg', i);
-  if (store.setup.start === STARTS[i]) return;
-  store.setup.start = STARTS[i]; if (store.set.vib) try { navigator.vibrate?.(8); } catch {} render();
+  const p = pageOf(el), o = store[p.at]; i = Math.max(0, Math.min(p.vals.length - 1, i)); el.classList.remove('drag'); el.style.setProperty('--pg', i);
+  if (o[p.key] === p.vals[i]) return;
+  o[p.key] = p.vals[i]; if (store.set.vib) try { navigator.vibrate?.(8); } catch {} render();
 }
 const dragEnd = () => { if (!drag) return; clearTimeout(drag.timer); if (drag.swipe) flip(drag.el, drag.from); drag.el.classList.remove('hold'); drag.move?.style.removeProperty('transform'); drag.row?.classList.remove('away'); drag = null; };
 app.addEventListener('pointerdown', e => {
@@ -997,9 +999,9 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (
 const canUndo = () => store.view === 'train' ? !!store.coach.run?.ev.length : store.view === 'game' && !!store.game?.ev.length;
 addEventListener('pointermove', e => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (drag.swipe) { const x = drag.from - dx / drag.w, end = STARTS.length - 1; drag.dx = dx; return drag.el.style.setProperty('--pg', x < 0 ? x / 4 : x > end ? end + (x - end) / 4 : x); }
+  if (drag.swipe) { const x = drag.from - dx / drag.w, end = pageOf(drag.el).vals.length - 1; drag.dx = dx; return drag.el.style.setProperty('--pg', x < 0 ? x / 4 : x > end ? end + (x - end) / 4 : x); }
   if (!drag.row && drag.el.matches('.pg') && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
-    clearTimeout(drag.timer); drag.el.classList.remove('hold'); drag.el.classList.add('drag'); Object.assign(drag, { swipe: true, dx, from: Math.max(0, STARTS.indexOf(store.setup.start)), w: drag.el.getBoundingClientRect().width, t: Date.now() }); mute = Infinity; return;
+    clearTimeout(drag.timer); drag.el.classList.remove('hold'); drag.el.classList.add('drag'); Object.assign(drag, { swipe: true, dx, from: pageAt(drag.el), w: Math.min(190, drag.el.getBoundingClientRect().width), t: Date.now() }); mute = Infinity; return;
   }
   if (!drag.row) { if (Math.hypot(dx, dy) > 10) dragEnd(); return; }
   if (!drag.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return dragEnd(); if (Math.abs(dx) < 10) return; drag.on = true; }
@@ -1095,7 +1097,7 @@ app.addEventListener('pointermove', e => { const svg = document.getElementById('
 app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); if (showy()) tapAt = { x: e.clientX, y: e.clientY }; else ripple(e.clientX, e.clientY); dartIn(x); tapAt = null; } } });
 app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
 app.addEventListener('keydown', e => {
-  if (e.target.matches('.pg') && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return flip(e.target, Math.max(0, STARTS.indexOf(store.setup.start)) + (e.key === 'ArrowRight' ? 1 : -1)); }
+  if (e.target.matches('.pg') && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return flip(e.target, pageAt(e.target) + (e.key === 'ArrowRight' ? 1 : -1)); }
   if (e.target.id !== 'board' || !canThrow()) return;
   const k = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   const RING = [[25, 2], [25, 1], [0, 1], [0, 3], [0, 2]];
