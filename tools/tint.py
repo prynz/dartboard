@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image
 ART = Path(__file__).parent.parent / 'prototype/art'
 TILE = dict(x01='f58d78', cricket='a6cf52', coach='84b8f2', clock='ffc43a', shanghai='c79df0', bobs='74cdb2', cup='f0d3a0')
+TILE.update({f'x01-{n}': TILE['x01'] for n in (101, 301, 701)})  # Seiten der X01-Kachel
 W = np.array([.3, .59, .11])
 def tint(rgb, tile):
     m = np.array([int(tile[i:i + 2], 16) for i in (0, 2, 4)]) / 255

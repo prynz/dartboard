@@ -60,6 +60,12 @@
 .tint .mc.x01{--m:#f58d78}.tint .mc.cricket{--m:#a6cf52}.tint .mc.coach{--m:#84b8f2}.tint .mc.clock{--m:#ffc43a}.tint .mc.shanghai{--m:#c79df0}.tint .mc.bobs{--m:#74cdb2}.tint .mc.cup{--m:#f0d3a0}
 /* Die Farbe ist fest eingerechnet (tools/tint.py): Ein Mischmodus hier ließ auf dem iPhone eckige Bildecken stehen. */
 .mg:not(.tint) .tn{display:none}.tint .or{opacity:0}.tint .mc .hands{fill:#ffca4f;filter:none}.tint .mc .pin{fill:#a98124}
+/* Kachel zum Durchwischen: Seiten liegen nebeneinander, der Text läuft dem Bild etwas voraus */
+@property --pg{syntax:'<number>';inherits:true;initial-value:0}
+.pg{touch-action:pan-y;transition:--pg .42s cubic-bezier(.2,.8,.3,1),transform .18s var(--ease)}.pg.drag{transition:none;transform:none!important}
+.pp{--d:calc(var(--i) - var(--pg));position:absolute;inset:0;padding:14px 16px;translate:calc(var(--d)*100%);display:flex;flex-direction:column;isolation:isolate}
+.pp>:is(u,b,small){translate:calc(var(--d)*45%)}.pp u{text-decoration:none;font-size:14px;line-height:1.2;font-weight:700}.pp b{font-size:44px;line-height:1.08}.pp img{border-radius:0}
+.pd{position:absolute;left:6px;bottom:2px;display:flex;padding:0 2px}.pd:before{content:"";position:absolute;inset:9px 0;border-radius:11px;background:var(--m)}.pd i{position:relative;width:26px;height:40px;display:grid;place-items:center}.pd i:before{content:"";width:8px;height:8px;border-radius:4px;background:#fff;box-shadow:0 0 0 1.5px var(--k);transition:width .25s,background .25s}.pd i.on:before{width:20px;background:var(--k)}
 /* Einrichtung: Farbfläche bis unter die Statusleiste */
 [data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
 [data-look=poster] .view:has(.ban) .page{padding-top:0}
@@ -82,8 +88,7 @@
 ::view-transition-old(kopf):only-child{animation:kgrow .34s ease-in both}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
 @keyframes kgrow{to{transform:scale(1.35);opacity:0}}
-/* Beim Scrollen wächst das Motiv in die Kachel, die Uhr läuft mit */
+/* Beim Scrollen läuft die Uhr mit */
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
-.mg:not(.demo) .mc img{animation:grow linear both;animation-timeline:view();animation-range:entry 0% entry 110%}@keyframes grow{from{transform:scale(1.28)}}
 .mg:not(.demo) .mc{view-timeline-name:--k}.mg:not(.demo) .mh{animation:mh linear both;animation-timeline:--k;animation-range:entry 20% cover 42%}.mg:not(.demo) .hh{animation:hh linear both;animation-timeline:--k;animation-range:entry 20% cover 42%}}}
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}

@@ -4,7 +4,7 @@ import { THEMES, BOARDS, COLORS, inks, inkOn, themeCss } from './design.js';
 import { state, gameTries, analyse, ranking, plan, coDouble, costs, streak, week, rateOf, sample, dayKey, SURE } from './coach.js';
 import { create as newCup, view as cupView, setResult, clearResult, fromGame, MAX as CUP_MAX } from './cup.js';
 import { cupUi } from './cupui.js';
-import { LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
+import { STARTS, LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
 import { HEROES, dart } from './hero.js';
 import { scrolling } from './scroll.js';
 import { fanSync, fanPick, fanDrag } from './fan.js';
@@ -978,7 +978,13 @@ function morphTo(k, fn) {
 /* ---------- Gesten ---------- */
 let mute = 0; // nach einer Geste den nachfolgenden Klick verschlucken
 let drag = null;
-const dragEnd = () => { if (!drag) return; clearTimeout(drag.timer); drag.el.classList.remove('hold'); drag.move?.style.removeProperty('transform'); drag.row?.classList.remove('away'); drag = null; };
+/** Wischbare Kachel: auf Seite i stellen und den Startwert übernehmen. */
+function flip(el, i) {
+  i = Math.max(0, Math.min(STARTS.length - 1, i)); el.classList.remove('drag'); el.style.setProperty('--pg', i);
+  if (store.setup.start === STARTS[i]) return;
+  store.setup.start = STARTS[i]; if (store.set.vib) try { navigator.vibrate?.(8); } catch {} render();
+}
+const dragEnd = () => { if (!drag) return; clearTimeout(drag.timer); if (drag.swipe) flip(drag.el, drag.from); drag.el.classList.remove('hold'); drag.move?.style.removeProperty('transform'); drag.row?.classList.remove('away'); drag = null; };
 app.addEventListener('pointerdown', e => {
   dragEnd(); if (e.button || !e.isPrimary) return;
   const tile = e.target.closest('.mg:not(.demo) .mc'), row = e.target.closest('.visit');
@@ -991,11 +997,15 @@ for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { if (
 const canUndo = () => store.view === 'train' ? !!store.coach.run?.ev.length : store.view === 'game' && !!store.game?.ev.length;
 addEventListener('pointermove', e => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (drag.swipe) { const x = drag.from - dx / drag.w, end = STARTS.length - 1; drag.dx = dx; return drag.el.style.setProperty('--pg', x < 0 ? x / 4 : x > end ? end + (x - end) / 4 : x); }
+  if (!drag.row && drag.el.matches('.pg') && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+    clearTimeout(drag.timer); drag.el.classList.remove('hold'); drag.el.classList.add('drag'); Object.assign(drag, { swipe: true, dx, from: Math.max(0, STARTS.indexOf(store.setup.start)), w: drag.el.getBoundingClientRect().width, t: Date.now() }); mute = Infinity; return;
+  }
   if (!drag.row) { if (Math.hypot(dx, dy) > 10) dragEnd(); return; }
   if (!drag.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return dragEnd(); if (Math.abs(dx) < 10) return; drag.on = true; }
   const d = Math.min(0, dx / drag.k); drag.away = d < -56; drag.move.style.transform = `translateX(${d}px)`; drag.row.classList.toggle('away', drag.away);
 });
-addEventListener('pointerup', () => { if (!drag) return; const { on, away } = drag; dragEnd(); if (on) mute = Date.now() + 60; if (on && away) { wake(); if (store.set.hit) sound()?.tap(); ACT.undo(); } });
+addEventListener('pointerup', () => { if (!drag) return; if (drag.swipe) { const { el, dx, w, t: t0, from } = drag, far = Math.abs(dx) > w * .3 || Math.abs(dx) > 24 && Date.now() - t0 < 300; drag = null; mute = Date.now() + 60; return flip(el, from - (far ? Math.sign(dx) * Math.max(1, Math.round(Math.abs(dx) / w)) : 0)); } const { on, away } = drag; dragEnd(); if (on) mute = Date.now() + 60; if (on && away) { wake(); if (store.set.hit) sound()?.tap(); ACT.undo(); } });
 addEventListener('pointercancel', dragEnd);
 app.addEventListener('contextmenu', e => { const m = e.target.closest('.mg:not(.demo) .mc'); if (!m) return; e.preventDefault(); if (m.dataset.a === 'mode' && !ui.quick) { dragEnd(); ui.quick = m.dataset.v; render(); } });
 
@@ -1020,6 +1030,7 @@ app.addEventListener('click', e => {
   if (Date.now() < mute) return;
   if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.leave) ACT.stay(); else if (e.target.classList.contains('sheet') && ui.card) ACT.cardx(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
   if (b.disabled) return;
+  const dot = e.target.closest('[data-p]'); if (dot) { wake(); if (store.set.hit) sound()?.tap(); return flip(b, +dot.dataset.p); }
   wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
   ACT[b.dataset.a](b.dataset.v, b.dataset.k);
 });
@@ -1084,6 +1095,7 @@ app.addEventListener('pointermove', e => { const svg = document.getElementById('
 app.addEventListener('pointerup', e => { if (press?.id === e.pointerId) { const x = press.x; press = null; show(null); if (x && canThrow()) { wake(); if (showy()) tapAt = { x: e.clientX, y: e.clientY }; else ripple(e.clientX, e.clientY); dartIn(x); tapAt = null; } } });
 app.addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { press = null; show(null); } });
 app.addEventListener('keydown', e => {
+  if (e.target.matches('.pg') && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return flip(e.target, Math.max(0, STARTS.indexOf(store.setup.start)) + (e.key === 'ArrowRight' ? 1 : -1)); }
   if (e.target.id !== 'board' || !canThrow()) return;
   const k = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   const RING = [[25, 2], [25, 1], [0, 1], [0, 3], [0, 2]];

@@ -27,6 +27,10 @@ export function heroCard(h, whole) {
 // Uhrzeiger liegen über dem Bild, damit sie sich drehen können. Der Ausschnitt entspricht object-fit:cover.
 const hands = (w, h, x, y, k, fit) => `<svg class="hands" viewBox="0 0 ${w} ${h}" preserveAspectRatio="${fit} slice" aria-hidden="true"><g transform="translate(${x} ${y}) scale(${k})">${[['hh', -58, 125, 19], ['mh', 62, 200, 15]].map(([c, a, n, b]) => `<g class="${c}"><path transform="rotate(${a})" d="M${b * .55} 30L${b} ${-n * .8}L0 ${-n}L${-b} ${-n * .8}L${-b * .55} 30z"/></g>`).join('')}<circle r="19"/><circle class="pin" r="7"/></g></svg>`;
 export const art = k => `<img class="tn" src="art/${k}-t.webp" alt="" draggable="false"><img class="or" src="art/${k}.webp" alt="" draggable="false">${k === 'clock' ? hands(580, 672, 385, 628, .8, 'xMidYMin') : ''}`;
+/** Kachel X01 zum Durchwischen: eine Seite je Startwert. --pg ist die Lage (auch zwischen zwei Seiten), Gesten in app.js. */
+export const STARTS = [101, 301, 501, 701];
+const pager = ({ t, setup }) => { const at = Math.max(0, STARTS.indexOf(setup.start)); return `<button class="mc x01 pg" data-a="mode" data-v="x01" style="--pg:${at}" aria-label="X01, ${setup.start}: ${t(`x${setup.start}`)}. ${t('pgHint')}">
+  ${STARTS.map((n, i) => `<span class="pp" style="--i:${i}">${art(n === 501 ? 'x01' : 'x01-' + n)}<u>X01</u><b>${n}</b><small>${t(`x${n}`)}</small></span>`).join('')}<span class="pd">${STARTS.map((_, i) => `<i data-p="${i}" class="${i === at ? 'on' : ''}"></i>`).join('')}</span></button>`; };
 const poster = {
   home(h) {
     const { t, esc, icon, ava, names, desc, me, last, run, cup } = h;
@@ -38,7 +42,7 @@ const poster = {
     return `<div class="view" data-key="home-poster"><div class="page"><div class="ph"><button class="ico" role="switch" data-a="flag" data-v="on" aria-checked="${h.sound}" aria-label="${t('sound')}">${icon(h.sound ? 'sound' : 'mute')}</button><b>Wurflinie</b><button data-a="profile" aria-label="${t('profile')}">${ava(me.name, me.color)}</button></div>
     <button class="${c.cls}" data-a="${run ? 'resume' : last ? 'start' : 'mode'}" data-v="x01">${c.html}</button>${run ? `<button class="endg" data-a="endgame">${icon('x')}${t('lvEnd')}</button>` : ''}
     <div class="cs">${chip('sub', 'people', 'people', t('people'))}${chip('sub', 'look', 'look', t('look'))}${chip('sub', 'flow', 'flow', t('flow'))}</div>
-    <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${card('x01')}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
+    <h2>${t('match')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}">${pager(h)}${card('cricket')}<button class="mc cup" data-a="cup" data-v="">${art('cup')}<b>${cup ? esc(cup.name) : t('kTitle')}</b><small>${cup ? h.cupInfo() : t('kRow')}</small></button></div>
     <h2>${t('training')}</h2><div class="mg${h.tiles === 'tint' ? ' tint' : ''}"><button class="mc coach" data-a="coach">${art('coach')}<b>${t('coach')}</b><small>${t('cRow')}</small></button>${['clock', 'shanghai', 'bobs'].map(card).join('')}</div><p class="dim sm holdh">${t('holdH')}</p></div>${h.tabs('home')}</div>`;
   },
   /** Kopf der Spieleinrichtung: dasselbe Motiv wie auf der Kachel, in voller Farbe. */
