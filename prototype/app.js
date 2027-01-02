@@ -25,13 +25,16 @@ const MOODS = {
   arena: { hit: true, caller: true, crowd: true, amb: .6, chant: true },
 };
 const d = t => t[0] === 'T' ? { n: +t.slice(1), m: 3 } : { n: +t, m: 1 };
+/** Beispielspiel: nur für Kommentare zur Spielansicht, wenn hier noch keins läuft. Ungespielt verschwindet es wieder. */
+const example = () => ({ cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
+    ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) });
+const untouched = g => !!g?.cfg?.demo && JSON.stringify(g.ev) === JSON.stringify(example().ev);
 const defaults = () => ({
-  look: 'poster', looks: {}, values: true, auto: false, view: 'game', sub: null,
+  look: 'poster', looks: {}, values: true, auto: false, view: 'home', sub: null,
   people: [{ name: 'Mia', color: COLORS[0], nick: '' }, { name: 'Jonas', color: COLORS[1], nick: '' }],
   set: { lang: /^en/i.test(navigator.language || '') ? 'en' : 'de', theme: 'market', board: 'market', hand: 'right', fav: 0, hint: true, own: true, vib: true, on: true, vol: .7, callLang: 'en', hero: 'walk', big: true, tileLook: 'tint', ...MOODS.calm },
   setup: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 1, sets: 1, cut: false, field: 'any', rounds: 7, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
-  game: { cfg: { mode: 'x01', start: 501, in: 'single', out: 'double', legs: 3, sets: 1, demo: true, players: [{ name: 'Mia' }, { name: 'Jonas' }] },
-    ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
+  game: null,
   history: [],
   coach: { min: 10, sessions: [], run: null, demo: false },
   cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, season: true, players: [] },
@@ -45,6 +48,7 @@ const load = o => {
   if (!o.people) o.people = (o.names || []).map((name, i) => ({ name, color: COLORS[i % COLORS.length], nick: '' }));
   if (!o.people.length) o.people = base.people;
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
+  if (untouched(store.game)) store.game = null; // stand früher beim ersten Öffnen da
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
   if (!['photo', 'tint'].includes(store.set.tileLook)) store.set.tileLook = 'tint';
   store.pub = { ...base.pub, ...store.pub, next: { ...base.pub.next, ...store.pub?.next } };
@@ -819,6 +823,7 @@ const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view;
 export const screenState = () => ({ look: store.look, view: store.view, sub: store.sub || '', mode: store.setup.mode });
 export function showScreen(s) {
   if (NAMES[s.mode]) store.setup.mode = s.mode;
+  if (s.view !== 'game') { if (untouched(store.game)) store.game = null; } else if (!store.game) store.game = example();
   setLook(s.look); go(['home', 'game', 'train', 'coach', 'stats', 'profile'].includes(s.view) ? s.view : 'home', Object.hasOwn(SUBS, s.sub) ? s.sub : null);
 }
 /** Neues Spiel starten; vorher fragen, falls ein anderes läuft. */
