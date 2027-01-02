@@ -60,12 +60,18 @@
 .tint .mc.x01{--m:#f58d78}.tint .mc.cricket{--m:#a6cf52}.tint .mc.coach{--m:#84b8f2}.tint .mc.clock{--m:#ffc43a}.tint .mc.shanghai{--m:#c79df0}.tint .mc.bobs{--m:#74cdb2}.tint .mc.cup{--m:#f0d3a0}
 /* Die Farbe ist fest eingerechnet (tools/tint.py): Ein Mischmodus hier ließ auf dem iPhone eckige Bildecken stehen. */
 .mg:not(.tint) .tn{display:none}.tint .or{opacity:0}.tint .mc .hands{fill:#ffca4f;filter:none}.tint .mc .pin{fill:#a98124}
-/* Kachel zum Durchwischen: Seiten liegen nebeneinander, der Text läuft dem Bild etwas voraus */
+/* Kachel zum Durchwischen: --pg läuft stufenlos mit dem Finger, daraus folgen Ziffer, Text und Anzeige */
 @property --pg{syntax:'<number>';inherits:true;initial-value:0}
-.pg{touch-action:pan-y;transition:--pg .42s cubic-bezier(.2,.8,.3,1),transform .18s var(--ease)}.pg.drag{transition:none;transform:none!important}
-.pp{--d:calc(var(--i) - var(--pg));position:absolute;inset:0;padding:14px 16px;translate:calc(var(--d)*100%);display:flex;flex-direction:column;isolation:isolate}
-.pp>:is(u,b,small){translate:calc(var(--d)*45%)}.pp u{text-decoration:none;font-size:14px;line-height:1.2;font-weight:700}.pp b{font-size:44px;line-height:1.08}.pp img{border-radius:0}
-.pd{position:absolute;left:6px;bottom:2px;display:flex;padding:0 2px}.pd:before{content:"";position:absolute;inset:9px 0;border-radius:11px;background:var(--m)}.pd i{position:relative;width:26px;height:40px;display:grid;place-items:center}.pd i:before{content:"";width:8px;height:8px;border-radius:4px;background:#fff;box-shadow:0 0 0 1.5px var(--k);transition:width .25s,background .25s}.pd i.on:before{width:20px;background:var(--k)}
+.pg{touch-action:pan-y;transition:--pg .55s cubic-bezier(.22,1,.36,1),transform .18s var(--ease)}.pg.drag{transition:none;transform:none!important}
+.pg :is(.pn i,.px small){--d:calc(var(--i) - var(--pg));--a:max(var(--d),-1*var(--d))}
+.pt{display:flex;align-items:center;justify-content:space-between;height:18px}.pt u{text-decoration:none;font-size:14px;font-weight:700}
+.mc.pg b{font-size:50px;line-height:1.16;display:flex}
+.pn{position:relative;overflow:hidden;width:calc(.331em + .163em*clamp(0,var(--pg),1));height:1.24em;margin:-.04em 0;-webkit-mask:linear-gradient(#0000,#000 .13em calc(100% - .13em),#0000);mask:linear-gradient(#0000,#000 .13em calc(100% - .13em),#0000)}
+.pn i{position:absolute;left:0;top:.04em;font-style:normal;translate:0 calc(var(--d)*105%);opacity:calc(1.3*(1 - var(--a)))}
+.px{position:relative;height:40px}.px small{position:absolute;left:0;right:0;top:0;margin:0!important;translate:0 calc(var(--d)*10px);opacity:calc(1 - 2*var(--a))}
+/* Anzeige: feine Punkte, die Marke gleitet mit und streckt sich unterwegs */
+.pd{position:relative;display:flex;margin-right:-6px}.pd i{width:20px;height:40px;display:grid;place-items:center}.pd i:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--k);opacity:.32}
+.pd em{--f:calc(var(--pg) - round(down,var(--pg),1));--s:calc(40px*var(--f)*(1 - var(--f)));position:absolute;top:17.5px;left:calc(10px + 20px*var(--pg));width:calc(14px + var(--s));height:5px;border-radius:3px;background:var(--k);translate:-50% 0;pointer-events:none}
 /* Einrichtung: Farbfläche bis unter die Statusleiste */
 [data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
 [data-look=poster] .view:has(.ban) .page{padding-top:0}
