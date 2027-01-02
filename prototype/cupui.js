@@ -101,5 +101,5 @@ export function cupUi(h) {
     return `<section class="sc${aside ? ' as' : ''}"><div class="mn"><div class="ps">${cards}</div><div class="vs" style="--c:${cs[s.cur]}">${[0, 1, 2].map(i => { const d = vis.darts[i]; return `<i class="${d ? 'on' : ''}">${d ? (d.n ? label(d) : 'Miss') : ''}</i>`; }).join('')}<b>${vis.bust ? 0 : vis.score}</b></div>
     <div class="ms1${big ? ' big' : ''}">${big || (way ? t('mCheck', way.map(label).join(' · ')) : s.players.length > 1 && s.phase === 'throw' ? t('mBot', esc(p.name)) : '')}</div></div>${aside}</section>`;
   }
-  return { season: SU.season, regular: SU.regular, pub: SU.pub, shareText: SU.shareText, tvPage, setup, overview, matchSheet, tv, running };
+  return { season: SU.season, regular: SU.regular, pub: SU.pub, notice: SU.notice, shareText: SU.shareText, tvPage, setup, overview, matchSheet, tv, running };
 }

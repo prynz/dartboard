@@ -28,7 +28,15 @@ export function seasonUi(h) {
     <h2>${t('pName')}</h2><input type="text" id="pubname" data-t="pub" maxlength="28" value="${esc(p.name)}" placeholder="${t('pEx')}" aria-label="${t('pName')}" autocomplete="off">
     <h2>${t('pLogo')}</h2><div class="${p.logo ? 'two' : ''}">${p.logo ? `<button class="btn line" data-a="plogox">${t('pOff')}</button>` : ''}<button class="btn${p.logo ? '' : ' w'}" data-a="plogo">${t(p.logo ? 'pChange' : 'pPick')}</button></div><p class="dim sm" style="margin-top:10px">${t('pLogoH')}</p>`);
   }
-  const links = () => { const s = st().seasons.at(-1), lead = table(s)[0]; return `<div class="rows">${link('ksub', 'season', 'trophy', t('sTitle'), lead ? `${esc(lead.name)} ${lead.points}` : '')}${link('ksub', 'pub', 'tv', t('pTitle'), esc(st().pub.name.trim()))}</div>`; };
+  function notice() {
+    const n = st().pub.next, now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, rows = hasTable();
+    const field = (id, type, x, more = '') => `<label class="fld"><small class="dim">${x}</small><input type="${type}" id="po-${id}" data-t="next.${id}" value="${esc(n[id])}" autocomplete="off" ${more}></label>`;
+    return sub('notice', t('poT'), `<p class="dim" style="margin-bottom:14px">${t('poIntro')}</p>${field('title', 'text', t('poName'), `maxlength="28" placeholder="${t('kEvening')}"`)}
+    <div class="two">${field('date', 'date', t('poDate'))}${field('time', 'time', t('poTime'))}</div>${n.date && n.date < today ? `<p class="sm" style="color:var(--bad);margin-top:6px">${t('poPast')}</p>` : ''}
+    ${field('note', 'text', t('poNote'), `maxlength="110" placeholder="${t('poNoteEx')}"`)}
+    <div class="rows" style="margin-top:16px">${rows ? h.flag('poTable', '', n.table, t('poTab'), t('poTabH')) : ''}${link('ksub', 'pub', 'tv', t('pTitle'), esc(st().pub.name.trim()))}</div>`, `<div class="foot"><button class="btn go w" data-a="card" data-v="notice">${t('poGo')}</button></div>`);
+  }
+  const links = () => { const s = st().seasons.at(-1), lead = table(s)[0]; return `<div class="rows">${link('ksub', 'season', 'trophy', t('sTitle'), lead ? `${esc(lead.name)} ${lead.points}` : '')}${link('ksub', 'pub', 'tv', t('pTitle'), esc(st().pub.name.trim()))}${link('ksub', 'notice', 'paper', t('poT'), '')}</div>`; };
   /** Stammgäste der laufenden und der letzten Saison, die meisten Abende zuerst. */
   const guests = taken => { const m = new Map(); for (const s of st().seasons.slice(-2)) for (const p of table(s)) m.set(p.key, { name: p.name, n: (m.get(p.key)?.n || 0) + p.list.length }); return [...m].filter(([k]) => !taken.has(k)).sort((a, b) => b[1].n - a[1].n).slice(0, 12).map(x => x[1].name); };
   const shareText = ui => { const { s } = pick(ui); return [`${st().pub.name.trim() ? st().pub.name.trim() + ', ' : ''}${s.name}`, '', ...table(s).slice(0, 20).map(p => `${p.rank}. ${p.name}: ${p.points}`), '', t('sAfter', s.nights.length)].join('\n'); };
@@ -39,5 +47,5 @@ export function seasonUi(h) {
   const tvTable = () => { const rows = table(st().seasons.at(-1)).slice(0, 10), col = a => `<table class="lg st">${a.map(p => `<tr class="${p.rank === 1 ? 'r1' : ''}"><td>${p.rank}</td><td>${esc(p.name)}</td><td>${nights(p.list.length)}</td><td>${p.points}</td></tr>`).join('')}</table>`;
     return `<section class="stt">${col(rows.slice(0, 5))}${rows.length > 5 ? col(rows.slice(5)) : ''}</section>`; };
   const idle = () => { const p = st().pub; return `<section class="end">${p.logo ? `<img class="biglogo" src="${esc(p.logo)}" alt="">` : ''}<h1>${p.name.trim() ? esc(p.name.trim()) : t('kNoGame')}</h1>${p.name.trim() ? `<p class="dim">${t('kNoGame')}</p>` : ''}</section>`; };
-  return { season, regular, pub, links, guests, shareText, hasTable, head, tvTable, idle };
+  return { season, regular, pub, notice, links, guests, shareText, hasTable, head, tvTable, idle };
 }

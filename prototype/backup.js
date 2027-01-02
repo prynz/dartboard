@@ -76,6 +76,7 @@ function season(s) {
     need(nid); return { id: nid, name: text(n.name, 40), res };
   })).filter(Boolean), n => n.id) };
 }
+const next = n => { n = obj(n); return { title: text(n.title, 28), date: /^\d{4}-\d\d-\d\d$/.test(n.date) ? n.date : '', time: /^\d\d:\d\d$/.test(n.time) ? n.time : '', note: text(n.note, 110), table: n.table !== false }; };
 const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 
 /** Liest eine Sicherung. base = Grundzustand der App. Fehler: Error mit message 'format' oder 'newer'. */
@@ -94,7 +95,7 @@ export function unpack(json, base) {
   const history = unique(rawH.map(g => safe(() => game(g, true))).filter(Boolean), g => g.id), sessions = unique(rawS.map(r => safe(() => training(r))).filter(Boolean), r => r.id);
   const store = { ...base, look: word(d.look) ? d.look : base.look, looks, values: d.values !== false, auto: d.auto === true, view: 'home', sub: null, people, set,
     setup: safe(() => config(d.setup, 0)) || { ...base.setup, players: [{ name: people[0].name }] },
-    pub: { name: text(obj(d.pub).name, 28), logo: typeof d.pub?.logo === 'string' && d.pub.logo.length < 1e6 && LOGO.test(d.pub.logo) ? d.pub.logo : '' }, seasons: seasons.length ? seasons : base.seasons,
+    pub: { next: next(obj(d.pub).next), name: text(obj(d.pub).name, 28), logo: typeof d.pub?.logo === 'string' && d.pub.logo.length < 1e6 && LOGO.test(d.pub.logo) ? d.pub.logo : '' }, seasons: seasons.length ? seasons : base.seasons,
     game: d.game ? safe(() => game(d.game)) : null, history, cup: d.cup ? safe(() => cup(d.cup)) : null,
     coach: { min: one(c.min, [5, 10, 20], 10), demo: c.demo === true, run: c.run ? safe(() => training(c.run)) : null, sessions } };
   return { store, saved: stamp(f.saved), people: people.length, games: history.length + sessions.length, dropped: rawH.length + rawS.length - history.length - sessions.length };

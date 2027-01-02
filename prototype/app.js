@@ -11,7 +11,8 @@ import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 import { isIOS, Speaker } from './ios.js';
 import { sync as syncNight, table as seasonTable, places, rename as renameGuest, key as guestKey } from './season.js';
-import { drawCard, photo } from './card.js';
+import { drawCard, drawPoster, photo, A4 } from './card.js';
+import { pdf } from './pdf.js';
 import { pack, unpack, fileName, MAX_BYTES } from './backup.js';
 
 /* ---------- Daten ---------- */
@@ -34,7 +35,7 @@ const defaults = () => ({
   history: [],
   coach: { min: 10, sessions: [], run: null, demo: false },
   cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, season: true, players: [] },
-  pub: { name: '', logo: '' }, seasons: [{ id: Date.now(), name: `${/^en/i.test(navigator.language || '') ? 'Season' : 'Saison'} ${new Date().getFullYear()}`, best: 0, nights: [] }],
+  pub: { name: '', logo: '', next: { title: '', date: '', time: '20:00', note: '', table: true } }, seasons: [{ id: Date.now(), name: `${/^en/i.test(navigator.language || '') ? 'Season' : 'Saison'} ${new Date().getFullYear()}`, best: 0, nights: [] }],
 });
 let store = defaults();
 const load = o => {
@@ -46,6 +47,7 @@ const load = o => {
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
   if (!['photo', 'tint'].includes(store.set.tileLook)) store.set.tileLook = 'tint';
+  store.pub = { ...base.pub, ...store.pub, next: { ...base.pub.next, ...store.pub?.next } };
   if (!store.seasons?.length) store.seasons = base.seasons;
   if (!HEROES[store.set.hero]) store.set.hero = 'walk';
   // Archivierte Designs: weiter mit Poster und dessen Farben
@@ -73,6 +75,7 @@ const ICON = {
   play: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 12h.01', coach: 'M4 17l5-5 4 3 7-8M15 7h5v5', check: 'M5 13l4 4L19 7', stats: 'M5 20v-7M12 20V4M19 20v-11', profile: 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.500-6 8-6s8 2 8 6',
   look: 'M12 3a9 9 0 1 0 0 18c2 0 2-2 1-3s0-3 2-3h3c2 0 3-1 3-3c0-5-4-9-9-9M8 9h.01M12 7h.01M16 9h.01M7 13h.01', sound: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4',
   install: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 7v7M9 11.500l3 3l3-3M10.500 18h3',
+  paper: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   flow: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', people: 'M9 5a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7M2.500 20c0-4 3-5.500 6.500-5.500s6.500 1.500 6.500 5.500M16 5.500a3.500 3.500 0 0 1 0 6.500M18 14.800c2.500.7 3.500 2.500 3.500 5.200', data: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', edit: 'M4 20l1-5L16 4l4 4L9 19z', bot: 'M5 9h14v10H5zM12 9V5M9 14h.01M15 14h.01',
   cricket: 'M6 18L18 6M6 6l12 12M12 2.500a9.500 9.500 0 1 0 0 19a9.500 9.500 0 1 0 0-19', clock: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 3M21 5v7h-7',
 };
@@ -676,8 +679,11 @@ async function backup() {
   setTimeout(() => URL.revokeObjectURL(url), 60000); done();
 }
 /* Ergebnisbild: liegt als Datei bereit, bevor geteilt wird, denn Teilen klappt nur direkt beim Tippen. */
+const longDay = d => { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x).toLocaleDateString(li() ? 'en-GB' : 'de-DE', { weekday: 'long', day: 'numeric', month: 'long' }); };
 const full = c => title(c) + (c.mode === 'x01' ? ' ' + { double: 'Double Out', master: 'Master Out', single: 'Single Out' }[c.out] : '');
 function cardModel(kind) {
+  if (kind === 'notice') { const n = store.pub.next, s = store.seasons.at(-1), rows = n.table ? seasonTable(s).slice(0, 5).map(p => [p.rank, p.name, p.points]) : [];
+    return { title: n.title.trim() || t('kEvening'), when: n.date ? longDay(n.date) : '', time: n.time ? t('poClock', n.time) : '', note: n.note.trim(), table: rows.length ? { name: `${t('sTitle')}, ${s.name}`, rows } : null, brand: store.pub.name.trim() }; }
   const brand = store.pub.name.trim(), names = (a, n) => a.map(p => p.name).join(', ').slice(0, n);
   if (kind === 'season') { const s = store.seasons[ui.season ?? store.seasons.length - 1] || store.seasons.at(-1), rows = seasonTable(s); return { kicker: t('sTitle'), title: s.name, rows: rows.slice(0, 8).map(p => [p.rank, p.name, p.points]), darts: [{ n: 20, m: 3 }], brand, date: day(Date.now()) }; }
   if (kind === 'cup') { const c = store.cup, pl = places(c), list = c.players.map((p, i) => ({ name: p.name, place: pl[i] })).sort((a, b) => a.place - b.place), st = cupView(c).podium.length;
@@ -691,16 +697,19 @@ function cardModel(kind) {
 async function makeCard() {
   const k = ui.card, run = k.run = (k.run || 0) + 1, poster = store.look === 'poster';
   let logo = null; if (store.pub.logo) { logo = new Image(); logo.src = store.pub.logo; try { await logo.decode(); } catch { logo = null; } }
-  const blob = await drawCard(k.format, k.model, { colors: THEMES[store.set.theme], board: BOARDS[store.set.board], logo, photo: k.photo, num: poster ? '"Anton"' : '"Familjen Grotesk"', numWeight: poster ? 400 : 700, body: poster ? '"Figtree"' : '"Familjen Grotesk"', upper: poster }).catch(() => null);
+  const note = k.kind === 'notice', look = { light: k.format === 'light', colors: THEMES[store.set.theme], board: BOARDS[store.set.board], logo, photo: k.photo, num: poster ? '"Anton"' : '"Familjen Grotesk"', numWeight: poster ? 400 : 700, body: poster ? '"Figtree"' : '"Familjen Grotesk"', upper: poster };
+  const blob = await (note ? drawPoster(k.model, look) : drawCard(k.format, k.model, look)).catch(() => null);
   if (ui.card !== k || run !== k.run) return;
   if (!blob) { ui.card = null; render(); return toast(t('cardBad')); }
-  if (k.url) URL.revokeObjectURL(k.url); k.url = URL.createObjectURL(blob); k.file = new File([blob], `wurflinie-${k.kind}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type }); render();
+  if (k.url) URL.revokeObjectURL(k.url); k.url = URL.createObjectURL(blob); k.file = new File([blob], `wurflinie-${{ match: 'match', cup: 'turnier', season: 'rangliste', notice: 'aushang' }[k.kind]}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: blob.type });
+  if (note) { const b = new Uint8Array(await blob.arrayBuffer()); if (ui.card !== k || run !== k.run) return; k.pdf = new File([pdf(b, ...A4)], 'wurflinie-aushang.pdf', { type: 'application/pdf' }); }
+  render();
 }
-const cardSheet = k => `<div class="sheet" data-key="card"><div role="dialog" aria-label="${t('cardB')}"><div class="qh"><h2>${t('cardB')}</h2><button class="ico" data-a="cardx" aria-label="${t('close')}">${icon('x')}</button></div>
-  <div class="cardv ${k.format}">${k.url ? `<img src="${k.url}" alt="${t('cardB')}: ${esc(k.model.title)}">` : ''}</div>
-  ${seg('cardf', '', k.format, [['post', t('cardPost')], ['story', t('cardStory')]])}
-  <div class="two" style="margin-top:10px"><button class="btn" data-a="cardp">${t(k.photo ? 'cardPx' : 'cardP')}</button><button class="btn go" data-a="cards" ${k.file ? '' : 'disabled'}>${t('cardGo')}</button></div>
-  <p class="dim sm" style="margin-top:10px">${t(pwa ? 'cardH' : 'cardHold')}</p></div></div>`;
+const cardSheet = k => { const note = k.kind === 'notice', name = t(note ? 'poT' : 'cardB'); return `<div class="sheet" data-key="card"><div role="dialog" aria-label="${name}"><div class="qh"><h2>${name}</h2><button class="ico" data-a="cardx" aria-label="${t('close')}">${icon('x')}</button></div>
+  <div class="cardv ${k.format}">${k.url ? `<img src="${k.url}" alt="${name}: ${esc(k.model.title)}">` : ''}</div>
+  ${seg('cardf', '', k.format, note ? [['color', t('poColor')], ['light', t('poLight')]] : [['post', t('cardPost')], ['story', t('cardStory')]])}
+  <div class="two" style="margin-top:10px">${note ? `<button class="btn" data-a="cards" data-v="file" ${k.file ? '' : 'disabled'}>${t('poImg')}</button><button class="btn go" data-a="cards" data-v="pdf" ${k.file ? '' : 'disabled'}>${t('poPdf')}</button>` : `<button class="btn" data-a="cardp">${t(k.photo ? 'cardPx' : 'cardP')}</button><button class="btn go" data-a="cards" data-v="file" ${k.file ? '' : 'disabled'}>${t('cardGo')}</button>`}</div>
+  <p class="dim sm" style="margin-top:10px">${t(!pwa ? 'cardHold' : note ? 'poH' : 'cardH')}</p></div></div>`; };
 let picker = null;
 function chooseFile(accept, fn) {
   picker?.remove(); picker = document.createElement('input'); picker.type = 'file'; picker.accept = accept; picker.hidden = true; document.body.append(picker);
@@ -735,7 +744,7 @@ const installView = () => { const p = pwa || {}, how = p.ios ? 'iIos' : 'iAnd';
   ${p.installed ? '' : p.prompt ? `<button class="btn go" data-a="install" style="width:100%">${t('iBtn')}</button>` : `<div class="rows">${[1, 2, 3].map(i => `<div class="row"><span class="tile">${i}</span><span><b>${t(how + i)}</b>${t(how + i + 'H') ? `<small>${t(how + i + 'H')}</small>` : ''}</span></div>`).join('')}</div>${p.ios ? `<p class="dim sm" style="margin-top:14px">${t('iOwn')}</p>` : ''}`}
   <h2>${t('iOffT')}</h2><div class="rows"><div class="row"><span><b>${t({ ready: 'iReady', load: 'iLoad' }[p.offline] || 'iNo')}</b><small>${t({ ready: 'iReadyH', load: 'iLoadH' }[p.offline] || 'iNoH')}</small></span></div></div>`); };
 const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt, day });
-const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), season: () => KU.season(ui), regular: () => KU.regular(ui), pub: () => KU.pub(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, install: installView };
+const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), season: () => KU.season(ui), regular: () => KU.regular(ui), pub: () => KU.pub(), notice: () => KU.notice(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, install: installView };
 /** Schnellmenü beim Gedrückthalten einer Kachel. */
 const quickSheet = m => { const ps = store.setup.players, cfg = { ...store.setup, mode: m };
   return `<div class="sheet" data-key="quick"><div role="dialog" aria-label="${NAMES[m]}"><div class="qh"><h2>${title(cfg)}</h2><button class="ico" data-a="qclose" aria-label="${t('close')}">${icon('x')}</button></div><p class="dim">${ps.length ? ps.map(p => esc(p.name)).join(', ') : t('none')}</p>
@@ -842,7 +851,7 @@ function savePerson(name, nick) {
 }
 const ACT = {
   look: v => setLook(JSON.parse(v)), hero(v) { store.set.hero = v; ui.heroN = (ui.heroN || 0) + 1; heroAgain(); render(); }, home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
-  sub: v => go('profile', v), back() { if (store.sub === 'regular') { const s = ui.season; go('home', 'season'); ui.season = s; return render(); } if (store.sub === 'season' || store.sub === 'pub') return go('home', 'cup'); store.view === 'home' ? store.sub === 'setup' ? morphTo(store.setup.mode, () => go('home')) : go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
+  sub: v => go('profile', v), back() { if (store.sub === 'regular') { const s = ui.season; go('home', 'season'); ui.season = s; return render(); } if (['season', 'pub', 'notice'].includes(store.sub)) return go('home', 'cup'); store.view === 'home' ? store.sub === 'setup' ? morphTo(store.setup.mode, () => go('home')) : go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
   flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); if (v === 'on') speaker?.wake(store.set.on); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
@@ -911,14 +920,15 @@ const ACT = {
     if (navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast(t('sCopied')); } catch { toast(t('sNoCopy')); }
   },
-  card(v) { ui.card = { kind: v, format: 'post', model: cardModel(v) }; render(); makeCard(); }, cardx() { if (ui.card?.url) URL.revokeObjectURL(ui.card.url); ui.card = null; render(); },
+  card(v) { ui.card = { kind: v, format: v === 'notice' ? 'color' : 'post', model: cardModel(v) }; render(); makeCard(); }, cardx() { if (ui.card?.url) URL.revokeObjectURL(ui.card.url); ui.card = null; render(); },
   cardf(v) { ui.card.format = JSON.parse(v); ui.card.file = null; render(); makeCard(); },
   cardp() { const k = ui.card; if (k.photo) { k.photo = null; k.file = null; render(); return makeCard(); } chooseFile('image/*', async f => { const p = await photo(f); if (!p) return toast(t('pBad')); if (ui.card !== k) return; k.photo = p; k.file = null; render(); makeCard(); }); },
-  async cards() {
-    const f = ui.card?.file; if (!f) return;
+  poTable() { const n = store.pub.next; n.table = !n.table; render(); },
+  async cards(v) {
+    const f = ui.card?.[v]; if (!f) return;
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
     if (!pwa) return toast(t('cardHold'));
-    const a = document.createElement('a'), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast(t('cardOk'));
+    const a = document.createElement('a'), url = URL.createObjectURL(f); a.href = url; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); toast(t(v === 'pdf' ? 'poOk' : 'cardOk'));
   },
   plogo() { chooseFile('image/*', async f => { const l = await shrink(f); if (!l) return toast(t('pBad')); store.pub.logo = l; render(); }); }, plogox() { store.pub.logo = ''; render(); },
   ktv: () => dispatchEvent(new CustomEvent('tv-toggle')),
@@ -979,7 +989,7 @@ addEventListener('popstate', () => {
   if (history.state?.in) { inside = true; return; } if (location.hash) return;
   inside = false; if (!inner()) return;
   if (ui.ask) ACT.no(); else if (ui.card) ACT.cardx(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
-  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
+  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub', 'notice'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
 });
 
 const QUIET = new Set(['miss', 'demo']);
@@ -1007,7 +1017,7 @@ app.addEventListener('submit', e => {
   store.people.push({ name: n, color: COLORS.find(x => !store.people.some(p => p.color === x)) || COLORS[store.people.length % COLORS.length], nick: '' });
   c.players.push({ name: n }); i.value = ''; ui.panel = null; render();
 });
-app.addEventListener('input', e => { const f = e.target.dataset?.t; if (f) { (f === 'pub' ? store.pub : f === 'season' ? store.seasons.at(-1) : store.cupSetup).name = e.target.value; if (document.documentElement.classList.contains('tv-on')) drawTv(); return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
+app.addEventListener('input', e => { const f = e.target.dataset?.t; if (f?.startsWith('next.')) { store.pub.next[f.slice(5)] = e.target.value; return save(); } if (f) { (f === 'pub' ? store.pub : f === 'season' ? store.seasons.at(-1) : store.cupSetup).name = e.target.value; if (document.documentElement.classList.contains('tv-on')) drawTv(); return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
 app.addEventListener('change', e => { if (e.target.dataset?.t) return render(); if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
 
 // Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
