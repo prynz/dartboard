@@ -6,6 +6,7 @@ import { create as newCup, view as cupView, setResult, clearResult, fromGame, MA
 import { cupUi } from './cupui.js';
 import { LOOKS, art, useLook, heroCard, heroAgain } from './looks.js';
 import { HEROES, dart } from './hero.js';
+import { scrolling } from './scroll.js';
 import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
@@ -66,7 +67,7 @@ try { window.claude?.hot?.snapshot(() => store); } catch {}
 const tvTab = () => location.hash === '#tv';
 const save = () => { if (!tvTab()) try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
 
-const app = document.getElementById('app'), fx = document.getElementById('fx');
+const app = document.getElementById('app'), scrolled = scrolling(document.getElementById('app')), fx = document.getElementById('fx');
 const li = () => store.set.lang === 'en' ? 1 : 0;
 const t = (k, ...a) => L[k][li()].replace(/\{(\d)\}/g, (_, i) => a[i]);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -813,7 +814,7 @@ function render() {
     row.scrollTo({ left: cur.offsetLeft - row.offsetLeft - 10, behavior: wasGame && !calm.matches ? 'smooth' : 'auto' });
   }
   if (store.view === 'train' && wasGame) countUp(old);
-  schedule(); fanSync(app); track();
+  schedule(); fanSync(app); scrolled(); track();
   ambience(); save();
 }
 function drawTv() { const x = document.createElement('template'); x.innerHTML = KU.tv().replace(/>\s+</g, '><'); kids(document.getElementById('tvs'), x.content); }

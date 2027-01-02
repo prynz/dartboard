@@ -107,6 +107,16 @@ details>.in{padding:0 16px 14px;animation:fade .3s}details>.rows{animation:fade 
 .board .off{opacity:.24}.board .ol{fill:none;stroke-linejoin:round;pointer-events:none}
 .board.lock{opacity:.5}
 #loupe{position:absolute;z-index:3;pointer-events:none;background:#fff;color:#1b1220;border-radius:16px;padding:6px 16px 7px;text-align:center;transform:translate(-50%,-100%);font:800 40px/1 var(--num);box-shadow:0 8px 24px #0007}
+/* Texte der App lassen sich nicht markieren, Eingaben schon */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}
+/* Scrollen (scroll.js): Die Navigation weicht beim Runterscrollen und kommt beim Hochscrollen zurück */
+#app nav{transition:translate .32s var(--ease),opacity .25s}#app.down nav:not(:focus-within:has(:focus-visible)){translate:0 130%;opacity:0;pointer-events:none}
+/* Elemente steigen unten auf und treten oben zurück, in beide Richtungen und immer genau mit dem Finger */
+:root{--in-y:28px;--in-s:.95;--in-r:0deg}[data-look=poster] .mg>:nth-child(even){--in-r:4deg}[data-look=poster] .mg>:nth-child(odd):not(.cup){--in-r:-4deg}
+@keyframes sIn{from{opacity:0;translate:0 var(--in-y);scale:var(--in-s);rotate:var(--in-r)}}@keyframes sInH{from{opacity:0;translate:-22px 0}}@keyframes sOut{to{opacity:0;scale:.93}}
+@supports (animation-timeline:view()) and (animation-range:entry 0% entry min(100%,140px)){@media (prefers-reduced-motion:no-preference){
+.page>:not(.mg,.hero,.fan,.ban),.mg:not(.demo)>*{animation:sIn linear backwards,sOut linear forwards;animation-timeline:view(),view();animation-range:entry 0% entry min(100%,140px),exit calc(100% - min(100%,120px)) exit 100%}
+.page>h2{animation-name:sInH,sOut}.page>.hero{animation:sOut linear forwards;animation-timeline:view();animation-range:exit 30% exit 100%}}}
 /* Spiel beenden */
 .btn.bad{color:var(--bad)}.endg{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:6px auto 0;padding:0 16px;font-weight:600;font-size:15px;color:var(--dim)}.endg .i{width:18px;height:18px}
 /* Aushang */

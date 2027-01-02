@@ -50,15 +50,16 @@
 .cs button{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 18px 0 5px;border-radius:25px;background:var(--up);font-weight:600;font-size:15px;white-space:nowrap;flex:none}
 .cs i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--k);background:#a9d46f}.cs button:nth-child(2) i{background:#9cc3f5}.cs button:nth-child(3) i{background:#ffcb4d}.cs button:nth-child(4) i{background:#f5a79c}
 .mg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mc{position:relative;height:224px;border-radius:26px;overflow:hidden;background:var(--m);color:var(--k);padding:16px 16px;text-align:left;display:flex;flex-direction:column;isolation:isolate}
-.mc img{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 0;pointer-events:none;transition:opacity .2s,scale .25s ease-out;transform-origin:60% 100%}.mc.hold img{scale:1.06}.tint .mc:is(.hold,:active) :is(img,.hands){opacity:1;filter:none;mix-blend-mode:normal}.mc{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mc{position:relative;height:224px;border-radius:26px;overflow:hidden;background:var(--m);color:var(--k);padding:16px 16px;text-align:left;display:flex;flex-direction:column;isolation:isolate;clip-path:inset(0 round 26px)}
+.mc img{border-radius:inherit;position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 0;pointer-events:none;transition:opacity .2s,scale .25s ease-out;transform-origin:60% 100%}.mc.hold img{scale:1.06}.tint .mc:is(.hold,:active) .or{opacity:1}.tint .mc:is(.hold,:active) .hands{fill:#ffd257}.mc:focus-visible{outline-offset:-5px}.mc{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .holdh{text-align:center;margin-top:16px}
 .mc b{font:400 27px/1.1 var(--num);text-transform:uppercase}.mc small{font-size:14px;line-height:1.3;font-weight:600;margin-top:4px}
 .mc.cup{grid-column:1/-1;height:160px;padding-right:48%;justify-content:center}.mc.cup img{object-position:100% 0}.mc.cup b{font-size:30px;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .mc.x01{--m:#f9a490}.mc.cricket{--m:#b1cc6a}.mc.coach{--m:#9bc4ef}.mc.clock{--m:#fbc55b}.mc.shanghai{--m:#d6afee}.mc.bobs{--m:#94d3be}.mc.cup{--m:#f5e2c3}
 /* Variante Farbe: Kachelfarbe liegt über dem Bild, das Motiv scheint nur Ton in Ton durch */
 .tint .mc.x01{--m:#f58d78}.tint .mc.cricket{--m:#a6cf52}.tint .mc.coach{--m:#84b8f2}.tint .mc.clock{--m:#ffc43a}.tint .mc.shanghai{--m:#c79df0}.tint .mc.bobs{--m:#74cdb2}.tint .mc.cup{--m:#f0d3a0}
-.tint .mc :is(img,.hands){filter:contrast(1.1);mix-blend-mode:luminosity;opacity:.38}
+/* Die Farbe ist fest eingerechnet (tools/tint.py): Ein Mischmodus hier ließ auf dem iPhone eckige Bildecken stehen. */
+.mg:not(.tint) .tn{display:none}.tint .or{opacity:0}.tint .mc .hands{fill:#ffca4f;filter:none}.tint .mc .pin{fill:#a98124}
 /* Einrichtung: Farbfläche bis unter die Statusleiste */
 [data-look=poster] .view:has(.ban){margin-top:calc(-1*var(--st))}[data-look=poster] .view:has(.ban) .bar{position:absolute;z-index:5;top:var(--st);left:0}[data-look=poster] .view:has(.ban) .bar .ico{background:var(--k);color:#fff}
 [data-look=poster] .view:has(.ban) .page{padding-top:0}
