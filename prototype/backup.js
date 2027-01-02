@@ -66,8 +66,17 @@ function cup(c) {
     if (r.st) x.st = Object.fromEntries(Object.entries(obj(r.st)).filter(([i]) => /^\d{1,2}$/.test(i) && +i < o.players.length).map(([i, s]) => [i, Object.fromEntries(['pts', 'darts', 's180', 'hf'].map(q => [q, int(obj(s)[q], 0, 1e6, 0)]))]));
     o.results[k] = x;
   }
+  if (c.season === true) o.season = true;
   view(o); return o;
 }
+function season(s) {
+  s = obj(s); const id = stamp(s.id); need(id);
+  return { id, name: text(s.name, 28), best: one(s.best, [0, 5, 10], 0), nights: unique(arr(s.nights, 400).map(n => safe(() => {
+    const nid = stamp(n.id), res = unique(arr(n.res, 16).map(r => { const o = { name: text(r.name, 24), place: int(r.place, 1, 16) }; need(o.name, o.place); for (const k of ['won', 'pts', 'darts', 's180', 'hf']) o[k] = int(r[k], 0, 1e6, 0); return o; }), r => r.name.toLowerCase());
+    need(nid); return { id: nid, name: text(n.name, 40), res };
+  })).filter(Boolean), n => n.id) };
+}
+const LOGO = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 
 /** Liest eine Sicherung. base = Grundzustand der App. Fehler: Error mit message 'format' oder 'newer'. */
 export function unpack(json, base) {
@@ -80,10 +89,12 @@ export function unpack(json, base) {
   for (const [k, v] of Object.entries(base.set)) { const x = obj(d.set)[k]; if (typeof x !== typeof v) continue; if (typeof v === 'boolean' || typeof v === 'string' && word(x)) set[k] = x; else if (typeof v === 'number') set[k] = num(x, 0, k === 'fav' ? 25 : 1, v); }
   set.lang = one(set.lang, ['de', 'en'], base.set.lang); set.hand = one(set.hand, ['left', 'right'], base.set.hand);
   for (const [k, v] of Object.entries(obj(d.looks))) if (word(k) && word(v?.theme) && word(v?.board)) looks[k] = { theme: v.theme, board: v.board };
+  const seasons = unique(arr(d.seasons, 50).map(s => safe(() => season(s))).filter(Boolean), s => s.id);
   const rawH = arr(d.history, 1000), rawS = arr(c.sessions, 5000);
   const history = unique(rawH.map(g => safe(() => game(g, true))).filter(Boolean), g => g.id), sessions = unique(rawS.map(r => safe(() => training(r))).filter(Boolean), r => r.id);
   const store = { ...base, look: word(d.look) ? d.look : base.look, looks, values: d.values !== false, auto: d.auto === true, view: 'home', sub: null, people, set,
     setup: safe(() => config(d.setup, 0)) || { ...base.setup, players: [{ name: people[0].name }] },
+    pub: { name: text(obj(d.pub).name, 28), logo: typeof d.pub?.logo === 'string' && d.pub.logo.length < 1e6 && LOGO.test(d.pub.logo) ? d.pub.logo : '' }, seasons: seasons.length ? seasons : base.seasons,
     game: d.game ? safe(() => game(d.game)) : null, history, cup: d.cup ? safe(() => cup(d.cup)) : null,
     coach: { min: one(c.min, [5, 10, 20], 10), demo: c.demo === true, run: c.run ? safe(() => training(c.run)) : null, sessions } };
   return { store, saved: stamp(f.saved), people: people.length, games: history.length + sessions.length, dropped: rawH.length + rawS.length - history.length - sessions.length };

@@ -10,6 +10,7 @@ import { fanSync, fanPick, fanDrag } from './fan.js';
 import { L, MODE_TEXT } from './i18n.js';
 import { Sound } from './audio.js';
 import { isIOS, Speaker } from './ios.js';
+import { sync as syncNight, rename as renameGuest, key as guestKey } from './season.js';
 import { pack, unpack, fileName, MAX_BYTES } from './backup.js';
 
 /* ---------- Daten ---------- */
@@ -31,7 +32,8 @@ const defaults = () => ({
     ev: 'T20 20 5 / 20 T19 1 / T20 T20 20 / T20 20 20 / 20 T20 1 / T19 19 7 / 20 T20'.split(' ').map(t => t === '/' ? 'next' : d(t)) },
   history: [],
   coach: { min: 10, sessions: [], run: null, demo: false },
-  cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, players: [] },
+  cup: null, cupSetup: { name: '', format: 'ko', mode: 'x01', start: 501, out: 'double', legs: 2, third: false, season: true, players: [] },
+  pub: { name: '', logo: '' }, seasons: [{ id: Date.now(), name: `${/^en/i.test(navigator.language || '') ? 'Season' : 'Saison'} ${new Date().getFullYear()}`, best: 0, nights: [] }],
 });
 let store = defaults();
 const load = o => {
@@ -43,6 +45,7 @@ const load = o => {
   store = { ...base, ...o, set: { ...base.set, ...o.set }, coach: { ...base.coach, ...o.coach }, cupSetup: { ...base.cupSetup, ...o.cupSetup } };
   store.set.callLang = 'en'; // Caller Scotty spricht vorerst nur Englisch
   if (!['photo', 'tint'].includes(store.set.tileLook)) store.set.tileLook = 'tint';
+  if (!store.seasons?.length) store.seasons = base.seasons;
   if (!HEROES[store.set.hero]) store.set.hero = 'walk';
   // Archivierte Designs: weiter mit Poster und dessen Farben
   if (!LOOKS[store.look]) { store.look = 'poster'; Object.assign(store.set, store.looks.poster || { theme: LOOKS.poster.theme, board: LOOKS.poster.board }); }
@@ -672,14 +675,25 @@ async function backup() {
   setTimeout(() => URL.revokeObjectURL(url), 60000); done();
 }
 let picker = null;
+function chooseFile(accept, fn) {
+  picker?.remove(); picker = document.createElement('input'); picker.type = 'file'; picker.accept = accept; picker.hidden = true; document.body.append(picker);
+  picker.onchange = () => { const f = picker.files[0]; if (f) fn(f); }; picker.click();
+}
+/** Logo auf höchstens 320 Pixel verkleinern; als neu gezeichnetes Bild enthält es nichts außer Pixeln. */
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = url; await img.decode(); const w = img.naturalWidth || 320, h = img.naturalHeight || 320, k = Math.min(1, 320 / Math.max(w, h)) || 1, c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } catch { return ''; } finally { URL.revokeObjectURL(url); }
+}
 function restore() {
-  picker?.remove(); picker = document.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json'; picker.hidden = true; document.body.append(picker);
-  picker.onchange = async () => {
-    const f = picker.files[0]; if (!f) return; let r;
+  chooseFile('.json,application/json', async f => {
+    let r;
     try { if (f.size > MAX_BYTES) throw new Error('format'); r = unpack(await f.text(), defaults()); } catch (e) { return toast(t(e.message === 'newer' ? 'bNewer' : 'bBad')); }
     ask(t('bAskT'), `${t('bAsk', r.saved ? day(r.saved) : '?', r.people, r.games)}${r.dropped ? ' ' + t('bDrop', r.dropped) : ''}`, t('bYes'), () => swap(r.store));
-  };
-  picker.click();
+  });
 }
 function swap(next) {
   try { localStorage.setItem(OLD, JSON.stringify(store)); } catch { dropOld(); }
@@ -693,8 +707,8 @@ const installView = () => { const p = pwa || {}, how = p.ios ? 'iIos' : 'iAnd';
   return sub('install', t(p.installed ? 'iDone' : 'iGet'), `<p class="dim" style="margin-bottom:16px">${t(p.installed ? 'iDoneH' : 'iWhy')}</p>
   ${p.installed ? '' : p.prompt ? `<button class="btn go" data-a="install" style="width:100%">${t('iBtn')}</button>` : `<div class="rows">${[1, 2, 3].map(i => `<div class="row"><span class="tile">${i}</span><span><b>${t(how + i)}</b>${t(how + i + 'H') ? `<small>${t(how + i + 'H')}</small>` : ''}</span></div>`).join('')}</div>${p.ios ? `<p class="dim sm" style="margin-top:14px">${t('iOwn')}</p>` : ''}`}
   <h2>${t('iOffT')}</h2><div class="rows"><div class="row"><span><b>${t({ ready: 'iReady', load: 'iLoad' }[p.offline] || 'iNo')}</b><small>${t({ ready: 'iReadyH', load: 'iLoadH' }[p.offline] || 'iNoH')}</small></span></div></div>`); };
-const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt });
-const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, install: installView };
+const KU = cupUi({ store: () => store, t, esc, icon, num, seg, optRow, flag, link, sub, ava, title, colorsOf, mark, tgt, day });
+const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), season: () => KU.season(ui), regular: () => KU.regular(ui), pub: () => KU.pub(), setup: setupView, person: personView, people: peopleView, look: lookView, sound: soundView, flow: flowView, data: dataView, install: installView };
 /** Schnellmenü beim Gedrückthalten einer Kachel. */
 const quickSheet = m => { const ps = store.setup.players, cfg = { ...store.setup, mode: m };
   return `<div class="sheet" data-key="quick"><div role="dialog" aria-label="${NAMES[m]}"><div class="qh"><h2>${title(cfg)}</h2><button class="ico" data-a="qclose" aria-label="${t('close')}">${icon('x')}</button></div><p class="dim">${ps.length ? ps.map(p => esc(p.name)).join(', ') : t('none')}</p>
@@ -741,6 +755,7 @@ function render() {
   const wasGame = app.dataset.v === store.view, old = [...app.querySelectorAll('.card strong')].map(e => e.textContent);
   document.documentElement.lang = store.set.lang; document.documentElement.style.cssText = themeCss(THEMES[store.set.theme]);
   if (store.view === 'game') { S = replay(store.game.cfg, store.game.ev); archive(); }
+  if (store.cup) syncNight(store.seasons, store.cup);
   if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
   const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
@@ -760,6 +775,8 @@ function render() {
 }
 function drawTv() { const x = document.createElement('template'); x.innerHTML = KU.tv().replace(/>\s+</g, '><'); kids(document.getElementById('tvs'), x.content); }
 addEventListener('tv', drawTv);
+let tvWas = 0;
+setInterval(() => { if (!document.documentElement.classList.contains('tv-on')) return; const p = KU.tvPage(); if (p !== tvWas) { tvWas = p; drawTv(); } }, 1000);
 addEventListener('storage', e => { if (!tvTab() || e.key !== KEY || !e.newValue) return; try { load(JSON.parse(e.newValue)); render(); } catch {} });
 const go = (view, s = null) => { if (view !== 'game') hush(); store.view = view; store.sub = s; edit = null; ui = {}; if (view === 'game') own = costs(coachData(false).an); render(); };
 /** Für die Kommentare auf der Webseite (website/notes.js): aktuelle Ansicht nennen und wieder öffnen. */
@@ -798,7 +815,7 @@ function savePerson(name, nick) {
 }
 const ACT = {
   look: v => setLook(JSON.parse(v)), hero(v) { store.set.hero = v; ui.heroN = (ui.heroN || 0) + 1; heroAgain(); render(); }, home: () => go('home'), stats: () => go('stats'), profile: () => go('profile'), resume: () => go('game'),
-  sub: v => go('profile', v), back() { store.view === 'home' ? store.sub === 'setup' ? morphTo(store.setup.mode, () => go('home')) : go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
+  sub: v => go('profile', v), back() { if (store.sub === 'regular') { const s = ui.season; go('home', 'season'); ui.season = s; return render(); } if (store.sub === 'season' || store.sub === 'pub') return go('home', 'cup'); store.view === 'home' ? store.sub === 'setup' ? morphTo(store.setup.mode, () => go('home')) : go('home') : go('profile', store.sub === 'person' && (ui.person ?? 0) > 0 ? 'people' : null); },
   person(v) { go('profile', 'person'); ui.person = +v; render(); }, color(v) { ui.color = v; render(); },
   values() { store.values = !store.values; render(); }, auto() { store.auto = !store.auto; render(); },
   flag(v) { store.set[v] = !store.set[v]; if (v === 'on' && !store.set.on || v === 'caller') hush(); if (v === 'on') speaker?.wake(store.set.on); render(); }, pref(v, k) { store.set[k] = JSON.parse(v); render(); },
@@ -839,7 +856,7 @@ const ACT = {
   },
   kcreate() {
     const s = store.cupSetup, x01 = s.mode === 'x01';
-    store.cup = newCup({ name: s.name.trim() || t('kEvening'), format: s.format, third: s.third, players: s.players, cfg: { mode: s.mode, start: x01 ? s.start : 501, in: 'single', out: x01 ? s.out : 'double', legs: s.legs, sets: 1, cut: false } });
+    store.cup = { season: s.season, ...newCup({ name: s.name.trim() || t('kEvening'), format: s.format, third: s.third, players: s.players, cfg: { mode: s.mode, start: x01 ? s.start : 501, in: 'single', out: x01 ? s.out : 'double', legs: s.legs, sets: 1, cut: false } }) };
     go('home', 'cup');
   },
   kmatch(v) { ui.match = v; ui.first = 0; render(); }, kfirst(v) { ui.first = JSON.parse(v); render(); }, kclose() { ui.match = null; render(); },
@@ -858,6 +875,16 @@ const ACT = {
     const end = () => { if (store.game?.cfg.cup) store.game = null; store.cup = null; go('home', 'cup'); };
     cupView(store.cup).done ? end() : ask(t('kEnd'), t('kEndT'), t('kEnd'), end);
   },
+  kcounts() { const c = store.cup || store.cupSetup; c.season = !c.season; render(); }, ksub: v => go('home', v),
+  sseason(v) { ui.season = +v; render(); }, sbest(v) { store.seasons.at(-1).best = JSON.parse(v); render(); }, sreg(v) { const s = ui.season; go('home', 'regular'); ui.reg = v; ui.season = s; render(); },
+  sdel(v) { const s = store.seasons[ui.season ?? store.seasons.length - 1], n = s.nights.find(x => x.id === +v); if (n) ask(t('sDelT'), t('sDelH', esc(n.name), day(n.id)), t('del'), () => { s.nights = s.nights.filter(x => x !== n); if (store.cup?.id === n.id) store.cup.season = false; render(); }); },
+  snew: () => ask(t('sNew'), t('sNewH', esc(store.seasons.at(-1).name)), t('sNewY'), () => { store.seasons.push({ id: Date.now(), name: t('sNo', store.seasons.length + 1), best: store.seasons.at(-1).best, nights: [] }); ui.season = undefined; render(); }),
+  async sshare() {
+    const text = KU.shareText(ui);
+    if (navigator.share) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast(t('sCopied')); } catch { toast(t('sNoCopy')); }
+  },
+  plogo() { chooseFile('image/*', async f => { const l = await shrink(f); if (!l) return toast(t('pBad')); store.pub.logo = l; render(); }); }, plogox() { store.pub.logo = ''; render(); },
   ktv: () => dispatchEvent(new CustomEvent('tv-toggle')),
   who(v) { who = v; render(); }, no() { ui.ask = null; render(); }, yes() { const f = ui.ask.fn; ui.ask = null; f(); },
   backup, restore, older: () => ask(t('bOld'), t('bOldQ'), t('bYes'), () => { let o = null; try { o = JSON.parse(localStorage.getItem(OLD)); } catch {} if (o) swap(o); else render(); }),
@@ -916,7 +943,7 @@ addEventListener('popstate', () => {
   if (history.state?.in) { inside = true; return; } if (location.hash) return;
   inside = false; if (!inner()) return;
   if (ui.ask) ACT.no(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
-  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' ? go('home') : ACT.back(); else go('home');
+  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
 });
 
 const QUIET = new Set(['miss', 'demo']);
@@ -932,13 +959,20 @@ app.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.dataset.f === 'person') return savePerson(document.getElementById('pname').value, document.getElementById('pnick').value);
   if (e.target.dataset.f === 'guest') { const g = document.getElementById('guest'); if (addGuest(g.value)) g.value = ''; render(); return g.focus(); }
+  if (e.target.dataset.f === 'rename') {
+    const s = store.seasons[e.target.dataset.s], from = e.target.dataset.n, to = document.getElementById('rname').value.trim(), c = store.cup; if (!to) return;
+    if (!renameGuest(s, from, to)) return toast(t('sSame'));
+    const q = c && s.nights.some(n => n.id === c.id) && c.players.find(p => !p.bot && guestKey(p.name) === from); // offener, fertiger Abend zieht mit
+    if (q) { q.name = to; if (store.game?.cfg.cup?.id === c.id) store.game = null; }
+    ui.reg = guestKey(to); render(); return toast(t('saved'));
+  }
   const i = document.getElementById('newname'), n = i.value.trim(), c = store.setup; if (!n) return;
   if ([...store.people, ...c.players].some(p => p.name.toLowerCase() === n.toLowerCase())) return toast(t('taken'));
   store.people.push({ name: n, color: COLORS.find(x => !store.people.some(p => p.color === x)) || COLORS[store.people.length % COLORS.length], nick: '' });
   c.players.push({ name: n }); i.value = ''; ui.panel = null; render();
 });
-app.addEventListener('input', e => { if (e.target.dataset?.t) { store.cupSetup.name = e.target.value; return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
-app.addEventListener('change', e => { if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
+app.addEventListener('input', e => { const f = e.target.dataset?.t; if (f) { (f === 'pub' ? store.pub : f === 'season' ? store.seasons.at(-1) : store.cupSetup).name = e.target.value; if (document.documentElement.classList.contains('tv-on')) drawTv(); return save(); } const k = e.target.dataset?.r; if (!k) return; store.set[k] = +e.target.value; if (k === 'vol') snd?.volume(store.set.vol); });
+app.addEventListener('change', e => { if (e.target.dataset?.t) return render(); if (!e.target.dataset?.r) return; wake(); sound()?.hit(1); render(); });
 
 // Drücken zeigt das Feld vergrößert, Ziehen korrigiert, Loslassen wirft. Außerhalb loslassen bricht ab.
 if (store.game) try { own = costs(coachData(false).an); } catch {}
