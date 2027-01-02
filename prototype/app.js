@@ -360,8 +360,8 @@ function archive() { // Fertiges Spiel genau einmal in den Verlauf; nach Rückg�
 function schedule() {
   clearTimeout(timer);
   if (tvTab()) return;
-  if (store.view === 'train' && T.phase === 'next' && store.auto && !ui.ask) timer = setTimeout(next, 1800);
-  if (store.view !== 'game' || edit !== null || ui.ask) return;
+  if (store.view === 'train' && T.phase === 'next' && store.auto && !ui.ask && !ui.leave) timer = setTimeout(next, 1800);
+  if (store.view !== 'game' || edit !== null || ui.ask || ui.leave) return;
   const bot = S.players[S.cur].bot;
   if (S.phase === 'throw' && bot) timer = setTimeout(() => { const x = botThrow(S); stick(x, colorsOf(S.players)[S.cur]); store.game.ev.push(x); if (store.set.hit) x.n ? sound()?.hit(x.m) : sound()?.miss(); afterThrow(); }, 800);
   else if ((S.phase === 'next' && (bot || store.auto)) || (S.phase === 'legwon' && S.players.every(p => p.bot))) timer = setTimeout(next, 1800);
@@ -415,7 +415,7 @@ function gameView() {
   let after = (S.cur + 1) % S.players.length; while (S.players[after].out && after !== S.cur) after = (after + 1) % S.players.length;
   const main = S.phase === 'throw' ? (p.bot ? t('botThrows') : t('dartOf', n + 1)) : S.phase === 'over' ? t('result') : S.phase === 'legwon' ? t('nextLeg') : S.players.length > 1 ? t('next', esc(S.players[after].name)) : t('nextVisit');
   return `<div class="view" data-key="game" style="--c:${cs[S.cur]}">
-  <div class="top"><button class="ico" data-a="home" aria-label="${t('back')}">${icon('back')}</button>
+  <div class="top"><button class="ico" data-a="leave" aria-label="${t('back')}">${icon('back')}</button>
     <div><b>${full(c)}</b><small class="dim">${roundInfo()}</small></div>
     ${topTools()}</div>
   <div class="cards">${S.players.map((q, i) => `<div class="card${i === S.cur ? ' cur' : ''}${q.out ? ' gone' : ''}" style="--c:${cs[i]}"><div class="nm">${esc(q.name)}</div><strong>${c.mode === 'clock' ? tgt(q.target) : q.score}</strong><div class="subl">${cardSub(q)}</div></div>`).join('')}</div>
@@ -593,7 +593,7 @@ function trainView() {
   const active = co ? null : d.type === 'score' ? x => x.n === 20 : x => x.n === s.target && x.m === 2;
   const [mc, mt] = s.event === 'hit' ? ['good', t('mHit')] : s.event === 'bust' ? ['bad', t('mCoBust')] : !free ? ['', t('mPull')] : route.length ? ['good', t('mCheck', route.map(label).join(', '))] : ['', n === 2 ? t('mLeft1') : t('mLeft', 3 - n)];
   return `<div class="view" data-key="train" style="--c:${c}">
-  <div class="top"><button class="ico" data-a="coach" aria-label="${t('back')}">${icon('back')}</button><div><b>${drillName(d)}</b><small class="dim">${t('cStep', s.i + 1, run.drills.length)}</small></div>${topTools()}</div>
+  <div class="top"><button class="ico" data-a="leave" aria-label="${t('back')}">${icon('back')}</button><div><b>${drillName(d)}</b><small class="dim">${t('cStep', s.i + 1, run.drills.length)}</small></div>${topTools()}</div>
   <div class="cards"><div class="card cur"><div class="nm">${t('cVisit', r.done + (free ? 1 : 0), d.list.length)}</div><strong>${co ? s.rem : d.type === 'score' ? 'T20' : 'D' + s.target}</strong></div>
   <div class="card" style="flex-grow:1.2"><div class="nm">${count}</div><strong>${r.hits}</strong><div class="subl">${d.goal ? t('goal', d.goal) : t('noGoal')}</div></div></div>
   <div class="steps">${s.res.map(x => `<i style="flex:${x.list.length}"><u style="width:${x.done / x.list.length * 100}%"></u></i>`).join('')}</div>
@@ -753,7 +753,10 @@ const SUBS = { cup: () => store.cup ? KU.overview() : KU.setup(), season: () => 
 const quickSheet = m => { const ps = store.setup.players, cfg = { ...store.setup, mode: m };
   return `<div class="sheet" data-key="quick"><div role="dialog" aria-label="${NAMES[m]}"><div class="qh"><h2>${title(cfg)}</h2><button class="ico" data-a="qclose" aria-label="${t('close')}">${icon('x')}</button></div><p class="dim">${ps.length ? ps.map(p => esc(p.name)).join(', ') : t('none')}</p>
   <ul class="qr">${MODE_TEXT[m][1][li()].map(r => `<li>${r}</li>`).join('')}</ul><div class="two"><button class="btn" data-a="mode" data-v="${m}">${t('qSet')}</button><button class="btn go" data-a="qstart" ${ps.length ? '' : 'disabled'}>${t('qGo')}</button></div></div></div>`; };
-const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
+const askSheet = a => `<div class="sheet" data-key="ask"><div role="alertdialog" aria-label="${a.title}"><h2>${a.title}</h2><p class="dim" style="margin-bottom:20px">${a.text}</p><div class="two"><button class="btn" data-a="no">${a.no || t('cancel')}</button><button class="btn go" data-a="yes">${a.yes}</button></div></div></div>`;
+/** Zurück aus einem laufenden Spiel oder Training: pausieren oder ganz beenden. */
+const leaveSheet = () => { const tr = store.view === 'train'; return `<div class="sheet" data-key="leave"><div role="dialog" aria-label="${t(tr ? 'lvTrT' : 'lvT')}"><div class="qh"><h2>${t(tr ? 'lvTrT' : 'lvT')}</h2><button class="ico" data-a="stay" aria-label="${t('close')}">${icon('x')}</button></div>
+  <p class="dim" style="margin-bottom:20px">${t(tr ? 'lvTrH' : 'lvH')}</p><button class="btn go w" data-a="pause">${t('lvLater')}</button><button class="btn line w bad" style="margin-top:8px" data-a="quit">${t(tr ? 'lvTrEnd' : 'lvEnd')}</button></div></div>`; };
 
 /* ---------- Darstellung ---------- */
 // Gleicht das DOM an, statt es zu ersetzen: Übergänge, Fokus und Scrollposition bleiben erhalten.
@@ -799,7 +802,7 @@ function render() {
   if (store.view === 'train') T = state(store.coach.run);
   const tpl = document.createElement('template');
   const html = store.view === 'game' ? gameView() : store.view === 'train' ? trainView() : store.sub && SUBS[store.sub] ? SUBS[store.sub]() : { home: homeView, stats: statsView, coach: coachView, profile: profileView }[store.view]();
-  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.quick ? quickSheet(ui.quick) : '') + (ui.card ? cardSheet(ui.card) : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
+  tpl.innerHTML = (html + (ui.match && store.cup && store.sub === 'cup' ? KU.matchSheet(ui) : '') + (ui.quick ? quickSheet(ui.quick) : '') + (ui.card ? cardSheet(ui.card) : '') + (ui.leave ? leaveSheet() : '') + (ui.ask ? askSheet(ui.ask) : '')).replace(/>\s+</g, '><');
   kids(app, tpl.content);
   if (document.documentElement.classList.contains('tv-on')) drawTv();
   app.dataset.v = store.view;
@@ -842,7 +845,7 @@ function startGame(cfg) {
   const p = S.players[0], en = store.set.callLang === 'en';
   if (S.players.length > 1) say(en ? `${callName(p)} to throw first. Game on!` : `${callName(p)} beginnt. Game on!`); else say('Game on!');
 }
-const ask = (title, text, yes, fn) => { ui.ask = { title, text, yes, fn }; render(); };
+const ask = (title, text, yes, fn, no) => { ui.ask = { title, text, yes, fn, no }; render(); };
 function savePerson(name, nick) {
   const i = ui.person ?? 0, p = store.people[i];
   name = name.trim(); if (!name) return;
@@ -867,6 +870,19 @@ const ACT = {
     if (v === 'amb') { a.ambience(store.set.amb || .5); clearTimeout(later[0]); later[0] = setTimeout(ambience, 4500); return; }
     react({ k: +v && v !== '180' ? '140' : v, score: +v || 0, darts: 9, finish: v === 'perfect' ? 141 : 0 }, p, 'x01', true);
   },
+  leave() {
+    const tr = store.view === 'train', g = store.game;
+    if (tr ? !store.coach.run.ev.length : !g.ev.length || untouched(g)) return ACT.quit(true); // noch kein Wurf: nichts zu verlieren
+    if ((tr ? T : S).phase === 'over') return ACT.pause();
+    ui.leave = true; render();
+  },
+  stay() { ui.leave = null; render(); }, pause: () => go(store.view === 'train' ? 'coach' : 'home'),
+  quit(quiet) {
+    clearTimeout(timer); hush(); const tr = store.view === 'train', k = store.game?.cfg.cup;
+    if (tr) { store.coach.run = null; go('coach'); } else { store.game = null; go('home', k && store.cup?.id === k.id ? 'cup' : null); }
+    if (quiet !== true) toast(t(tr ? 'lvTrOk' : 'lvOk'));
+  },
+  endgame: () => ask(t('lvEndT'), t('lvH'), t('lvEnd'), () => ACT.quit(), t('lvKeep')),
   coach: () => morphTo('coach', () => go('coach')), bar(v) { bar = +v; render(); }, cmin(v) { store.coach.min = JSON.parse(v); render(); },
   sample() { const c = store.coach; if (c.demo) { c.sessions = c.sessions.filter(r => !r.demo); if (c.run?.demo) c.run = null; } c.demo = !c.demo; bar = null; render(); app.querySelector('.page').scrollTop = 0; },
   train() { const c = store.coach; c.run ??= { id: Date.now(), demo: c.demo, drills: todayPlan(coachData()), ev: [] }; go('train'); callTarget(); },
@@ -984,7 +1000,7 @@ app.addEventListener('contextmenu', e => { const m = e.target.closest('.mg:not(.
 
 /* ---------- Zurück ---------- */
 // Ein einziger Verlaufseintrag steht für „nicht auf einer Hauptseite“. So gehen Wischen vom Rand und die Zurück-Taste eine Ebene zurück statt aus der App.
-const inner = () => store.view === 'game' || store.view === 'train' || !!store.sub || store.view !== 'home' || !!(ui.ask || ui.card || ui.quick || ui.match);
+const inner = () => store.view === 'game' || store.view === 'train' || !!store.sub || store.view !== 'home' || !!(ui.ask || ui.leave || ui.card || ui.quick || ui.match);
 let inside = !!history.state?.in;
 function track() {
   if (tvTab()) return;
@@ -993,15 +1009,15 @@ function track() {
 addEventListener('popstate', () => {
   if (history.state?.in) { inside = true; return; } if (location.hash) return;
   inside = false; if (!inner()) return;
-  if (ui.ask) ACT.no(); else if (ui.card) ACT.cardx(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
-  else if (store.view === 'train') go('coach'); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub', 'notice'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
+  if (ui.ask) ACT.no(); else if (ui.leave) ACT.stay(); else if (ui.card) ACT.cardx(); else if (ui.quick) ACT.qclose(); else if (ui.match) ACT.kclose(); else if (edit !== null) ACT.edit(edit);
+  else if (store.view === 'train' || store.view === 'game') ACT.leave(); else if (store.sub) store.view === 'home' && !['season', 'regular', 'pub', 'notice'].includes(store.sub) ? go('home') : ACT.back(); else go('home');
 });
 
 const QUIET = new Set(['miss', 'demo']);
 app.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (Date.now() < mute) return;
-  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.card) ACT.cardx(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
+  if (!b) { if (e.target.classList.contains('sheet') && ui.ask) ACT.no(); else if (e.target.classList.contains('sheet') && ui.leave) ACT.stay(); else if (e.target.classList.contains('sheet') && ui.card) ACT.cardx(); else if (e.target.classList.contains('sheet') && ui.quick) ACT.qclose(); else if (e.target.classList.contains('sheet') && ui.match) ACT.kclose(); return; }
   if (b.disabled) return;
   wake(); if (store.set.hit && !QUIET.has(b.dataset.a)) sound()?.tap();
   ACT[b.dataset.a](b.dataset.v, b.dataset.k);

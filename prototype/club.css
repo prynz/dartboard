@@ -15,7 +15,7 @@
 [data-look=club] .tv .pl strong{font-weight:700;font-size:160px;letter-spacing:-.05em}[data-look=club] .tv:has(.cm) .pl strong{font-size:110px}[data-look=club] .tv :is(header b,.vs>*,.bst b){font-weight:700;font-size:44px}[data-look=club] .tv .ms1.big{font-weight:700;font-size:48px}[data-look=club] .tv .end h1{font-size:72px}
 /* Leiste */
 [data-look=club] .view{position:relative}[data-look=club] .view:has(>nav)>.page{padding-bottom:108px}
-[data-look=club] nav{position:absolute;z-index:30;left:12px;right:12px;bottom:10px;padding:7px;border-radius:26px;background:#1f231f;background:var(--up);box-shadow:0 -18px 30px var(--bg),0 10px 24px #0006}
+[data-look=club] nav{position:absolute;z-index:8;left:12px;right:12px;bottom:10px;padding:7px;border-radius:26px;background:#1f231f;background:var(--up);box-shadow:0 -18px 30px var(--bg),0 10px 24px #0006}
 [data-look=club] nav:before{content:"";position:absolute;top:100%;left:-12px;right:-12px;height:10px;background:var(--bg)}
 [data-look=club] nav button{min-height:56px;border-radius:20px;font-size:13px}[data-look=club] nav .i{padding:0}
 [data-look=club] nav [aria-current=page]{background:color-mix(in srgb,var(--acc) 22%,var(--up));color:var(--ink)}[data-look=club] nav [aria-current=page] .i{background:none;color:color-mix(in srgb,var(--acc),var(--ink) var(--mix))}
